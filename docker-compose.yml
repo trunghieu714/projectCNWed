@@ -34,9 +34,10 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
-      - AI_ESTIMATOR_TYPE=${AI_ESTIMATOR_TYPE:-precomputed,remote,mock}
+      - AI_ESTIMATOR_TYPE=${AI_ESTIMATOR_TYPE:-precomputed,remote,yolo,mock}
       - AI_REMOTE_URL=${AI_REMOTE_URL:-}
       - AI_REMOTE_API_KEY=${AI_REMOTE_API_KEY:-}
+      - YOLO_POSE_WEIGHTS=${YOLO_POSE_WEIGHTS:-yolo11n-pose.pt}
       - PYTHONPATH=/app
     depends_on:
       postgres:
@@ -58,9 +59,10 @@ services:
       - DATABASE_URL=postgresql://postgres:password123@postgres:5432/skill_db
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
-      - AI_ESTIMATOR_TYPE=${AI_ESTIMATOR_TYPE:-precomputed,remote,mock}
+      - AI_ESTIMATOR_TYPE=${AI_ESTIMATOR_TYPE:-precomputed,remote,yolo,mock}
       - AI_REMOTE_URL=${AI_REMOTE_URL:-}
       - AI_REMOTE_API_KEY=${AI_REMOTE_API_KEY:-}
+      - YOLO_POSE_WEIGHTS=${YOLO_POSE_WEIGHTS:-yolo11n-pose.pt}
       - PYTHONPATH=/app
     depends_on:
       postgres:
