@@ -11,6 +11,7 @@ interface DualVideoPlayerProps {
   coachVideoUrl: string;
   studentVideoUrl: string;
   fusedVideoUrl?: string;
+  posePreview?: React.ReactNode;
   score?: number;
   feedback?: string;
   warpingPath?: [number, number][];
@@ -23,13 +24,14 @@ export const DualVideoPlayer: React.FC<DualVideoPlayerProps> = ({
   coachVideoUrl,
   studentVideoUrl,
   fusedVideoUrl,
+  posePreview,
   score,
   feedback,
   warpingPath,
   errors = [],
   onTimeChange,
 }) => {
-  const [viewMode, setViewMode] = useState<"dual" | "fused">("dual");
+  const [viewMode, setViewMode] = useState<"dual" | "fused" | "pose">(posePreview ? "pose" : "dual");
   const {
     coachRef,
     studentRef,
@@ -44,6 +46,7 @@ export const DualVideoPlayer: React.FC<DualVideoPlayerProps> = ({
   } = useDualSyncVideo({
     warpingPath,
     fps: 30,
+    enabled: viewMode === "dual",
   });
 
   useEffect(() => {
@@ -71,7 +74,7 @@ export const DualVideoPlayer: React.FC<DualVideoPlayerProps> = ({
   const activeError = errors.find((err) => Math.abs(err.student_frame - currentFrame) <= 5);
 
   return (
-    <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-2xl max-w-5xl mx-auto border border-slate-800">
+    <div id="ket-qua-video" className="scroll-mt-24 bg-slate-900 text-white rounded-2xl p-6 shadow-2xl max-w-5xl mx-auto border border-slate-800">
       {/* Header Điểm số & Chuyển chế độ xem */}
       <div className="flex flex-wrap justify-between items-center mb-6 pb-4 border-b border-slate-800 gap-4">
         <div>
@@ -84,25 +87,43 @@ export const DualVideoPlayer: React.FC<DualVideoPlayerProps> = ({
             </span>
           </div>
           <p className="text-sm text-slate-400 mt-1">
-            Đồng bộ hóa phi tuyến tính thời gian thực bài tập học viên với HLV chuẩn
+            {viewMode === "pose"
+              ? "Video gốc · Pose 2D · Xương 3D"
+              : "Đồng bộ video bài nộp với video mẫu của HLV"}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          {fusedVideoUrl && (
-            <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700 text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-3">
+          {(fusedVideoUrl || posePreview) && (
+            <div className="flex flex-wrap bg-slate-800 p-1 rounded-lg border border-slate-700 text-xs font-semibold">
+              {posePreview && (
+                <button
+                  type="button"
+                  aria-pressed={viewMode === "pose"}
+                  onClick={() => setViewMode("pose")}
+                  className={`px-3 py-1.5 rounded-md transition ${viewMode === "pose" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}
+                >
+                  Ba khung
+                </button>
+              )}
               <button
+                type="button"
+                aria-pressed={viewMode === "dual"}
                 onClick={() => setViewMode("dual")}
                 className={`px-3 py-1.5 rounded-md transition ${viewMode === "dual" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}
               >
                 Song song (Dual)
               </button>
-              <button
-                onClick={() => setViewMode("fused")}
-                className={`px-3 py-1.5 rounded-md transition ${viewMode === "fused" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}
-              >
-                Ghép AI (Fused)
-              </button>
+              {fusedVideoUrl && (
+                <button
+                  type="button"
+                  aria-pressed={viewMode === "fused"}
+                  onClick={() => setViewMode("fused")}
+                  className={`px-3 py-1.5 rounded-md transition ${viewMode === "fused" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}
+                >
+                  Ghép AI (Fused)
+                </button>
+              )}
             </div>
           )}
 
@@ -123,7 +144,7 @@ export const DualVideoPlayer: React.FC<DualVideoPlayerProps> = ({
       </div>
 
       {/* Vùng hiển thị Video */}
-      {viewMode === "dual" ? (
+      {viewMode === "pose" ? posePreview : viewMode === "dual" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Video HLV Chuẩn */}
           <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-inner group">

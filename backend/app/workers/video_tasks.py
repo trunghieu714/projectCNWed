@@ -12,6 +12,7 @@ from ..models.entities import SocialPost
 from ..services.notification_service import NotificationService
 from ..services.video_service import to_url
 from ..services.grading_result import build_result_zip, score_comment_text
+from ..services.pose_preview import create_pose_previews
 from ai_engine.factory import AIEngineFactory
 
 def resolve_storage_path(path: Optional[str]) -> str:
@@ -67,6 +68,7 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
         coach_right = resolve_storage_path(exercise.coach_video_right_url) if exercise and exercise.coach_video_right_url else None
         student_left = resolve_storage_path(sub.student_video_url)
         student_right = resolve_storage_path(sub.student_video_right_url) if sub.student_video_right_url else None
+        create_pose_previews(submission_id, [path for path in (student_left, student_right) if path])
 
         pipeline = AIEngineFactory.create_pipeline_from_settings(settings)
         output_dir = os.path.join(settings.OUTPUT_DIR, f"sub_{submission_id}")

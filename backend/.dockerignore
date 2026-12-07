@@ -12,6 +12,8 @@ htmlcov/
 storage/uploads/*
 storage/outputs/*
 storage/coach_samples/*
+storage/models/
+.pose_previews/
 !storage/uploads/.gitkeep
 !storage/outputs/.gitkeep
 !storage/coach_samples/.gitkeep

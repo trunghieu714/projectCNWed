@@ -50,6 +50,11 @@ Nguồn: [Mixkit – Squat Stock Videos](https://mixkit.co/free-stock-video/squa
 
 ## 3. Các bước chạy thử
 
+Khi bài nộp mới được xử lý, mục **Phân tích ba khung** hiển thị video gốc, pose 2D và xương 3D cho từng video đã nộp.
+MediaPipe chạy trên CPU ở backend. Docker tải mô hình khi build. Nếu chạy backend trực tiếp, cài lại
+`backend/requirements.txt`, đặt [mô hình Pose Landmarker Full](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task)
+vào `backend/storage/models/pose_landmarker_full.task`, hoặc đặt `POSE_PREVIEW_MODEL` tới file mô hình.
+
 ### Bước 0 – Chuẩn bị
 1. Nếu còn, xóa thư mục `backend/storage/outputs/sub_1/` (kết quả giả còn sót từ lần kiểm tra).
 2. Cho Docker dùng code mới (có nút tải zip):

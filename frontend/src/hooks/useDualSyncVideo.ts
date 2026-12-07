@@ -5,10 +5,11 @@ import { useRef, useState, useEffect, useCallback } from "react";
 interface UseDualSyncVideoOptions {
   warpingPath?: [number, number][]; // Ánh xạ [coach_frame, student_frame] từ DTW
   fps?: number;                      // Tần số khung hình chuẩn (mặc định 30fps)
+  enabled?: boolean;
 }
 
 export function useDualSyncVideo(options: UseDualSyncVideoOptions = {}) {
-  const { warpingPath = [], fps = 30 } = options;
+  const { warpingPath = [], fps = 30, enabled = true } = options;
 
   const coachRef = useRef<HTMLVideoElement | null>(null);
   const studentRef = useRef<HTMLVideoElement | null>(null);
@@ -114,7 +115,14 @@ export function useDualSyncVideo(options: UseDualSyncVideoOptions = {}) {
   // Lắng nghe sự kiện cập nhật thời gian từ video học viên (video chủ đạo)
   useEffect(() => {
     const student = studentRef.current;
-    if (!student) return;
+    if (!enabled || !student) {
+      setIsPlaying(false);
+      return;
+    }
+
+    setCurrentTime(student.currentTime);
+    setDuration(Number.isFinite(student.duration) ? student.duration : 0);
+    setPlaybackRate(student.playbackRate);
 
     const onTimeUpdate = () => {
       setCurrentTime(student.currentTime);
@@ -141,7 +149,7 @@ export function useDualSyncVideo(options: UseDualSyncVideoOptions = {}) {
       student.removeEventListener("loadedmetadata", onLoadedMetadata);
       student.removeEventListener("ended", onEnded);
     };
-  }, [syncCoachToStudentTime]);
+  }, [enabled, syncCoachToStudentTime]);
 
   return {
     coachRef,

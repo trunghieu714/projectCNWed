@@ -33,6 +33,7 @@ frontend/.env.local
 frontend/.env.*.local
 
 # Storage & media files
+.pose_previews/
 storage/
 backend/storage/*
 !backend/storage/coach_samples/

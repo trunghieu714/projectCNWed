@@ -9,6 +9,7 @@ import { submissionService } from "../../../services/apiClient";
 import { mediaUrl } from "../../../services/api";
 import { Skeleton3DViewer } from "../../../components/player/Skeleton3DViewer";
 import { DualVideoPlayer } from "../../../components/player/DualVideoPlayer";
+import { PosePreviewPlayer } from "../../../components/player/PosePreviewPlayer";
 import { CreatePostModal } from "../../../components/feed/CreatePostModal";
 
 export default function SubmissionResultPage() {
@@ -79,9 +80,7 @@ export default function SubmissionResultPage() {
         <div className="space-y-2">
           <h2 className="text-2xl font-black text-white">AI Đang Phân Tích Động Tác</h2>
           <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-            Celery Worker đang gửi video lên server GPU (GVHMR) để trích xuất chuỗi Pose 3D, rồi đối sánh với video HLV
-            bằng DTW trên PA-MPJPE. Trang sẽ tự động cập nhật khi có kết quả (khoảng 4 – 6 phút mỗi video với GVHMR;
-            lâu hơn nếu pose của video HLV chưa được tính sẵn).
+            Hệ thống đang dựng video phân tích và chấm bài. Trang sẽ tự cập nhật khi có kết quả.
           </p>
         </div>
         <button
@@ -94,6 +93,16 @@ export default function SubmissionResultPage() {
       </div>
     );
   }
+
+  const angles = submission.pose_preview_angles ?? [];
+  const posePreview = angles.length > 0 ? (
+    <section aria-label="Phân tích ba khung" className="space-y-3 text-left">
+      {angles.map((angle, index) => (
+        <PosePreviewPlayer key={`${submission.id}:${angle}`} submissionId={submission.id}
+          angle={angle} showAngle={angles.length > 1} autoLoad={index === 0} />
+      ))}
+    </section>
+  ) : null;
 
   // Nếu xử lý thất bại
   if (submission.status === "FAILED") {
@@ -112,6 +121,7 @@ export default function SubmissionResultPage() {
         >
           Thử nộp lại video khác
         </Link>
+        {posePreview}
       </div>
     );
   }
@@ -152,9 +162,11 @@ export default function SubmissionResultPage() {
 
       {/* Dual Synchronized Video Player */}
       <DualVideoPlayer
+        key={submission.id}
         coachVideoUrl={submission.coach_video_url || "storage/coach_samples/coach_1_sample_coach.mp4"}
         studentVideoUrl={submission.student_video_url}
         fusedVideoUrl={submission.fused_video_url}
+        posePreview={posePreview}
         score={submission.score}
         feedback={submission.feedback_text}
         warpingPath={submission.warping_path}
@@ -168,7 +180,7 @@ export default function SubmissionResultPage() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-lg font-bold text-white">Khung xương 3D – so sánh HLV & học viên</h3>
             <p className="text-xs text-slate-400">
-              Đi theo video phía trên · kéo để xoay góc nhìn · xanh dương = HLV, xanh lá = học viên, đỏ = khớp lệch
+              Đồng bộ trong chế độ Song song · kéo để xoay · xanh dương = HLV, xanh lá = học viên, đỏ = khớp lệch
             </p>
           </div>
           <Skeleton3DViewer url={submission.report_html_url.replace(/report\.html$/, "skeleton3d.json")} time={videoTime} />

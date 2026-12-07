@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from typing import List, Optional, Union
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -57,6 +58,8 @@ class Settings(BaseSettings):
     # pa_mpjpe_dtw (chuẩn code mẫu của GV) | dtw (góc khớp)
     AI_SCORER_TYPE: str = "pa_mpjpe_dtw"
     AI_VISUALIZER_TYPE: str = "fused_video"
+    POSE_PREVIEW_MODEL: str = str(Path(__file__).resolve().parents[2] / "storage/models/pose_landmarker_full.task")
+    POSE_PREVIEW_DIR: str = ".pose_previews"
     # URL server AI (Colab / máy có GPU chạy WHAM/GVHMR) - FAQ Q5
     AI_REMOTE_URL: Optional[str] = None
     AI_REMOTE_TIMEOUT: int = 900
