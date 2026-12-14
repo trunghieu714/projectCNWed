@@ -48,48 +48,50 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 text-white shadow-2xl relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ui-overlay backdrop-blur-sm animate-in fade-in duration-200">
+      <div role="dialog" aria-modal="true" aria-label="Đăng lên Bảng tin" className="card relative max-h-[90dvh] w-full max-w-lg overflow-y-auto p-6 shadow-pop">
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-xl bg-slate-800/80 text-slate-400 hover:text-white transition"
+          aria-label="Đóng cửa sổ đăng bài"
+          className="absolute top-5 right-5 p-2 rounded-xl bg-ui-hover text-ui-textMuted hover:text-ui-text transition"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-ui-accentSoft text-ui-accent border border-ui-accentBorder flex items-center justify-center">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-bold">Chia Sẻ Với Cộng Đồng</h3>
-            <p className="text-xs text-slate-400">Chia sẻ kinh nghiệm luyện tập, động tác hay thành tích</p>
+            <h3 className="text-lg font-bold">Đăng lên Bảng tin</h3>
+            <p className="text-xs text-ui-textMuted">Chia sẻ kinh nghiệm luyện tập, động tác hay thành tích</p>
           </div>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-ui-red text-xs">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit}>
           <textarea
+            aria-label="Nội dung bài viết"
             value={content}
             onChange={(e) => setContent(e.target.value)}
             rows={4}
             placeholder="Hôm nay bạn đã luyện tập bài gì? Cảm nhận về góc khớp và nhịp động tác ra sao?..."
-            className="w-full bg-slate-950/70 border border-slate-700/80 rounded-2xl p-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition resize-none"
+            className="w-full bg-ui-subtle border border-ui-border rounded-2xl p-4 text-sm text-ui-text placeholder:text-ui-textMuted focus:outline-none focus:border-ui-accentHover transition resize-none"
             required
           />
 
           {submissionId && (
-            <div className="mt-3 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-300 flex items-center justify-between">
+            <div className="mt-3 p-2.5 rounded-xl bg-ui-accentSoft border border-ui-accentBorder text-xs text-ui-accent flex items-center justify-between">
               <span>Đính kèm kết quả bài nộp #{submissionId}</span>
               <button
                 type="button"
                 onClick={() => setSubmissionId(undefined)}
-                className="text-slate-400 hover:text-white"
+                className="text-ui-textMuted hover:text-ui-text"
               >
                 Gỡ
               </button>
@@ -100,14 +102,14 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white transition"
+              className="px-4 py-2 text-xs font-semibold text-ui-textMuted hover:text-ui-text transition"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !content.trim()}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold transition shadow-lg shadow-blue-500/25"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-ui-accent hover:bg-ui-accentHover disabled:opacity-50 text-white text-xs font-semibold transition shadow-lg shadow-ui-accent/10"
             >
               {isSubmitting ? (
                 <>

@@ -10,7 +10,7 @@ import { CreateExerciseModal } from "../../components/exercise/CreateExerciseMod
 import { useAuth } from "../../hooks/useAuth";
 
 export default function ExercisesPage() {
-  const { isCoach } = useAuth();
+  const { isCoach, isAuthenticated, openAuth } = useAuth();
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -52,23 +52,12 @@ export default function ExercisesPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Header Phân Biệt Quyền Rõ Ràng */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-ui-divider">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span
-              className={`text-xs font-bold px-3 py-1 rounded-full border uppercase tracking-wider ${
-                isCoach
-                  ? "bg-amber-500/15 border-amber-500/30 text-amber-300"
-                  : "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-              }`}
-            >
-              {isCoach ? "🎖️ Quản Trị Huấn Luyện Viên" : "🎓 Không Gian Luyện Tập Học Viên"}
-            </span>
-          </div>
-          <h1 className="text-3xl font-black text-white">
+          <h1 className="text-3xl font-black text-ui-text">
             {isCoach ? "Quản Lý Kho Bài Tập Mẫu" : "Kho Bài Tập Vận Động"}
           </h1>
-          <p className="text-sm text-slate-400 mt-1 max-w-2xl leading-relaxed">
+          <p className="text-sm text-ui-textMuted mt-1 max-w-2xl leading-relaxed">
             {isCoach
               ? "Bạn có thể tải lên các bài tập mẫu mới kèm video chuẩn để trích xuất Pose 3D và làm căn cứ đối sánh cho học viên."
               : "Chọn bài tập mẫu chuẩn của Huấn luyện viên, xem kỹ hướng dẫn và nộp video thực hiện để nhận đánh giá chi tiết."}
@@ -79,7 +68,7 @@ export default function ExercisesPage() {
         {isCoach && (
           <button
             onClick={() => setIsCreateModalOpen(true)}
-            className="flex items-center justify-center gap-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold px-5 py-3 rounded-2xl shadow-xl shadow-amber-500/20 transition active:scale-95 text-xs sm:text-sm border border-amber-400/30 shrink-0"
+            className="btn-primary shrink-0 px-5"
           >
             <Plus className="w-4 h-4" />
             + Đăng Bài Tập Mới (HLV)
@@ -90,7 +79,7 @@ export default function ExercisesPage() {
       {/* Filter and Search Bar */}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Category Tabs */}
-        <div className="flex flex-wrap items-center gap-2 bg-slate-900 p-1.5 rounded-2xl border border-slate-800 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 bg-ui-card p-1.5 rounded-2xl border border-ui-divider w-full md:w-auto">
           {categories.map((cat) => {
             const Icon = cat.icon;
             const isSelected = selectedCategory === cat.id;
@@ -100,10 +89,8 @@ export default function ExercisesPage() {
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
                   isSelected
-                    ? isCoach
-                      ? "bg-amber-600 text-white shadow-md shadow-amber-500/20"
-                      : "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                    : "text-slate-400 hover:text-white hover:bg-slate-800"
+                    ? "bg-ui-accent text-white"
+                    : "text-ui-textMuted hover:text-ui-text hover:bg-ui-hover"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -115,13 +102,13 @@ export default function ExercisesPage() {
 
         {/* Search Input */}
         <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-ui-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm kiếm bài tập..."
-            className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
+            className="w-full bg-ui-card border border-ui-divider rounded-xl pl-10 pr-4 py-2.5 text-xs text-ui-text placeholder:text-ui-textMuted focus:outline-none focus:border-ui-accentHover transition"
           />
         </div>
       </div>
@@ -130,14 +117,14 @@ export default function ExercisesPage() {
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="bg-slate-900/60 rounded-2xl border border-slate-800 p-6 h-60 animate-pulse" />
+            <div key={n} className="bg-ui-card rounded-2xl border border-ui-divider p-6 h-60 animate-pulse" />
           ))}
         </div>
       ) : filteredExercises.length === 0 ? (
-        <div className="bg-slate-900/40 rounded-2xl border border-slate-800/80 p-12 text-center text-slate-400">
+        <div className="bg-ui-card rounded-2xl border border-ui-divider p-12 text-center text-ui-textMuted">
           <Dumbbell className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p className="text-sm font-semibold text-slate-300">Không tìm thấy bài tập nào phù hợp</p>
-          <p className="text-xs text-slate-500 mt-1">Hãy thử tìm kiếm với từ khóa khác hoặc chuyển danh mục.</p>
+          <p className="text-sm font-semibold text-ui-textSecondary">Không tìm thấy bài tập nào phù hợp</p>
+          <p className="text-xs text-ui-textMuted mt-1">Hãy thử tìm kiếm với từ khóa khác hoặc chuyển danh mục.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -146,6 +133,7 @@ export default function ExercisesPage() {
               key={ex.id}
               exercise={ex}
               onOpenUpload={(item) => {
+                if (!isAuthenticated) return openAuth("Đăng nhập để nộp bài tập.");
                 setSelectedExercise(item);
                 setIsUploadModalOpen(true);
               }}

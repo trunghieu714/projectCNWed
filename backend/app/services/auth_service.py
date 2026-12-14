@@ -56,6 +56,9 @@ class AuthService:
     # API v1 (giữ tương thích)
     # ------------------------------------------------------------------------------------------
     def register(self, user_in: UserCreate) -> Token:
+        error = password_error(user_in.password, user_in.phonenumber)
+        if error:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
         if self.repo.get_by_username(user_in.username):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tên người dùng đã tồn tại.")
         if user_in.email and self.repo.get_by_email(user_in.email):

@@ -1,92 +1,223 @@
-# MotionAI Coach – Mạng xã hội tập động tác kỹ năng (BTL IT4409, kỳ 20261)
+# MotionAI Coach
 
-Web (giống Facebook) cho giáo viên (GV) đăng video động tác chuẩn và học viên (HV) nộp tối đa 2 video
-quay ở 2 góc nhìn. Server (local host) trích xuất **pose 3D**, đối sánh bằng **DTW trên PA-MPJPE**,
-tự **bình luận điểm số + báo cáo HTML chi tiết lỗi** vào bài nộp.
+MotionAI Coach là mạng xã hội luyện tập kết hợp chấm điểm động tác qua video, phát triển cho bài tập lớn Công nghệ Web IT4409, kỳ 20261. Trang mở mặc định là **Bảng tin**. Người dùng có thể đăng bài, bình luận, thích bài viết, tìm kiếm, nhắn tin và xem thông báo. Học viên nộp video cho một bài tập để nhận kết quả đối sánh với video mẫu của huấn luyện viên.
 
-## Chạy nhanh
+| Vai trò | Làm được gì |
+| --- | --- |
+| Khách | Xem Bảng tin, khóa học và kho bài tập công khai. Mở hộp đăng nhập hoặc đăng ký ngay tại trang đang xem. |
+| Học viên | Xin tham gia khóa học, nộp một hoặc hai góc quay, xem điểm và nhận xét, chia sẻ kết quả lên Bảng tin. |
+| Huấn luyện viên (HLV) | Tạo lớp và duyệt học viên, đăng video mẫu, theo dõi bài nộp và kết quả của học viên. |
+| Quản trị viên | Dùng trang `/admin` để quản lý người dùng và xử lý báo cáo. |
+
+- [Chạy nhanh bằng Docker](#chay-docker)
+- [Thử luồng nộp bài và chấm điểm](#demo)
+- [Chạy trực tiếp để phát triển](#chay-truc-tiep)
+- [Chọn chế độ AI và kết nối Colab](#cau-hinh-ai)
+- [Kiến trúc, API và kiểm thử](#kien-truc)
+- [Xử lý lỗi thường gặp](#xu-ly-loi)
+
+<a id="chay-docker"></a>
+
+## 1. Chạy nhanh bằng Docker
+
+Cần **Git** và **Docker Compose v2**. Trên Windows, mở Docker Desktop và chờ Docker Engine chạy. Lần build đầu cần Internet để tải image, thư viện JavaScript, Python và mô hình MediaPipe. Mở PowerShell hoặc terminal rồi chạy:
 
 ```bash
-# Backend (Python 3.11+)
-cd backend
-pip install -r requirements.txt
-cp ../.env.example .env        # chỉnh AI_ESTIMATOR_TYPE, SECRET_KEY...
-python seed_data.py            # tài khoản mẫu (mật khẩu Password123):
-                               #   admin 0900000000 · GV 0901234567 · HV 0987654321
-uvicorn main:app --reload --port 8000
-
-# Frontend
-cd frontend
-npm install
-npm run dev                    # http://localhost:3000
+git clone https://github.com/trunghieu714/projectCNWed.git
+cd projectCNWed
+docker compose version
 ```
 
-Hoặc `docker compose up --build` (PostgreSQL + Redis + Celery worker + backend + frontend).
-Không có Redis thì bài nộp được chấm đồng bộ ngay trong request.
+Để chạy thử lần đầu mà không phải cấu hình GPU, đặt dòng sau trong tệp `.env` ở thư mục gốc. Tạo tệp nếu chưa có. Nếu tệp đã có cấu hình của nhóm, chỉ sửa dòng cần dùng.
 
-Kiểm thử: `cd backend && python -m pytest` (DB & storage tạm, không đụng `app.db`).
-
-## Kiến trúc
-
-```
-frontend/ (Next.js 14, Tailwind)        backend/ (FastAPI)
-  app/            các trang                app/api/spec/    API theo đặc tả: POST /api/<tên_api> (và /it4788/<tên_api>)
-  components/     feed, player...          app/api/v1/      REST API cũ (giữ tương thích)
-  services/api.ts client API đặc tả        app/services/    nghiệp vụ: post, auth, relationship, chat, notification, video
-  lib/validation  kiểm tra phía client     app/workers/     Celery: chấm bài nộp
-  theme/colors.json  MỌI mã màu (Slide 36) ai_engine/       pipeline AI (bên dưới)
+```dotenv
+AI_ESTIMATOR_TYPE=mock
 ```
 
-Tương thích client của kỳ 20252 (server `ngocbityta/Mercari-server`, app `bonxom/Pose_Tracking`, Postman IT4788):
-cùng bộ API được mount thêm dưới `/it4788/<tên_api>` (tắt bằng `API_COMPAT_STR=`), kèm tên gọi cũ
-`like_post` (= `like`) và `set_send_message` (= `set_conversation`, nhận `message` và `partner_id` hoặc `conversation_id`).
+`mock` tạo pose giả lập cho bước **chấm điểm**. Dùng chế độ này để kiểm tra các bước đăng nhập, nộp bài, xử lý và hiển thị kết quả. Điểm từ `mock` chỉ dùng để demo. Có thể bỏ qua bước chỉnh `.env` nếu muốn dùng chuỗi mặc định của Compose là `precomputed,remote,yolo,mock`.
 
-### AI engine (`backend/ai_engine`)
+Từ thư mục chứa [docker-compose.yml](docker-compose.yml), chạy:
 
-| Thành phần | File | Ghi chú |
-|---|---|---|
-| Đọc pose 3D của WHAM / GVHMR / TCPFormer | `models/precomputed_estimator.py`, `pose_io.py` | `.pkl/.pt/.npz/.npy/.json` đặt cạnh video (`abc.mp4` → `abc.pkl`); SMPL axis-angle được FK ra khớp |
-| Server GPU từ xa chạy **GVHMR** (Colab – FAQ Q5) | `models/remote_estimator.py`, `remote_server/pose_server.py`, `colab/MotionAI_Colab_GPU_Server.ipynb` | pose_server đứng trước API của GVHMR-Demo; job bất đồng bộ `POST /jobs` → `GET /jobs/{id}`; đặt `AI_REMOTE_URL`, `AI_REMOTE_API_KEY` |
-| YOLO pose 2D (YOLO26x) | `models/yolo_estimator.py` | `pip install ultralytics` |
-| Fusion 2 góc quay → 3D (Slide 10) | `fusion/two_view.py` | đồng bộ thời gian + DLT + ràng buộc chiều dài xương; cần `AI_CAMERA_CALIB_PATH` |
-| Chấm điểm | `scorers/pa_mpjpe_dtw_scorer.py` | DTW cửa sổ Sakoe-Chiba trên PA-MPJPE, theo code mẫu của GV (`reference/`) |
-| Báo cáo HTML (tab Bên Trái / Bên Phải) | `visualizers/html_report.py` | được lưu vào `detail_mistakes` của bình luận |
-| Video ghép HLV–HV theo warping path | `visualizers/video_renderer.py` | |
-| Mock (chỉ để demo khi không có GPU) | `models/mock_estimator.py` | pose giả lập tất định theo nội dung video — **không phải nhận diện thật** |
+```bash
+docker compose up -d --build
+docker compose ps
+```
 
-`AI_ESTIMATOR_TYPE` là chuỗi fallback, vd `precomputed,remote,yolo,mock`: dùng estimator đầu tiên
-chạy được; nguồn pose thực tế được ghi trong kết quả chấm. Pose video của GV được trích xuất ngay khi
-GV đăng bài và cache lại (`storage/pose_cache`).
+| Địa chỉ hoặc cổng | Dịch vụ |
+| --- | --- |
+| [localhost:3000](http://localhost:3000) | Giao diện Next.js |
+| [localhost:8000](http://localhost:8000) | FastAPI. Phản hồi JSON có `"status": "online"` khi đã sẵn sàng |
+| [localhost:8000/docs](http://localhost:8000/docs) | Swagger UI để xem và thử API |
+| `5432` | PostgreSQL |
+| `6379` | Redis nhận hàng đợi chấm cho Celery worker |
 
-## Đối chiếu yêu cầu đề tài
+Khi FastAPI đã trả `online`, chạy lệnh sau để thêm tài khoản, khóa học và bài tập mẫu vào cơ sở dữ liệu Docker:
 
-| Yêu cầu | Thực hiện |
-|---|---|
-| Đăng ký bằng SĐT, mật khẩu không phải SĐT, không ký tự đặc biệt, chọn GV/HV | `signup` → `check_verify_code` → `change_info_after_signup` |
-| Đăng nhập máy khác → báo ngay | token gắn `session_id`; token cũ trả 9998 + thông báo |
-| Bài viết công khai ≤ 500 từ, tối đa 2 video ≥ 10s, chọn trái/phải, ghép làm 1 | `add_post` (FFmpeg / OpenCV) |
-| Bài của GV = bài tập, tự chèn hashtag khóa học & bài tập ở đầu bài | `#course_<id GV> #exercise_<id bài viết>` |
-| HV nộp bài bằng nút "Nộp bài" (vị trí nút Chia sẻ) | `exercise_id` = id bài GV, `course_id` = id GV |
-| GV không làm bài của GV khác | đăng được, không chấm |
-| `edit_post` thay / bổ sung video trái-phải | tham số `video_indices` (L, R, LR); test case 6–9 |
-| HV sửa/xóa bài; GV không xóa, chỉ sửa khi chưa có bài nộp | `can_edit`, `can_delete` |
-| Like duy nhất 1 lần, không xem danh sách người like | `like` bật/tắt |
-| Bình luận ≤ 500 từ, chỉ văn bản/link/emoticon, không sửa/xóa | `set_comment` |
-| Báo cáo bài viết | `report_post` |
-| Chặn / bỏ chặn: rời khóa học, ẩn bài & trang, không chat, ẩn bình luận | `set_block` |
-| 1 GV = 1 khóa học ≤ 500 HV, HV đăng ký nhiều khóa, GV duyệt | `set_request_course`, `set_approve_enrollment` |
-| Feed ưu tiên khóa học đã đăng ký, theo thời gian, ẩn người bị chặn | `get_list_posts` |
-| Tìm "Nga thiên hồ múa" ra "múa Hồ Thiên Nga" | `search` (không phân biệt thứ tự/dấu) |
-| Push: like, bình luận, bài mới, tin nhắn, đăng ký khóa học, đăng nhập máy khác; tắt / âm mặc định / giọng nói | `notifications` + FCM khi cấu hình Firebase |
-| Chat 1-1 | `set_conversation`, `get_conversation`... |
-| Không tự xóa tài khoản; trang quản trị | `/admin` |
-| Cache trang chủ, pull-to-refresh, load more, loading, báo lỗi mạng, "Xem thêm" không thu gọn | frontend |
+```bash
+docker compose exec backend python seed_data.py
+```
 
-## Còn cần nhóm tự làm
+| Tài khoản đăng nhập trên web | Vai trò |
+| --- | --- |
+| `coach_hoang` | HLV, có sẵn một khóa học và bài mẫu |
+| `student_nam` | Học viên, đã được duyệt vào khóa học mẫu |
+| `admin` | Quản trị viên |
 
-- Chạy **GVHMR** thật bằng `colab/MotionAI_Colab_GPU_Server.ipynb`: tự đăng ký & tải `SMPLX_NEUTRAL.npz`
-  (smpl-x.is.tue.mpg.de) và `SMPL_NEUTRAL.pkl` (smpl.is.tue.mpg.de) lên `MyDrive/GVHMR_checkpoints/body_models/`
-  (license không cho phân phối lại); các checkpoint còn lại notebook tự tải. Không có mô hình thật, hệ thống chỉ chấm bằng pose mock.
-- File hiệu chỉnh camera nếu muốn fusion 2 góc quay thành 3D.
-- Tạo project Firebase (`FIREBASE_CREDENTIALS`, `FIREBASE_DB_URL`) nếu muốn push thật ra điện thoại.
-#
+Cả ba tài khoản mẫu có mật khẩu **`Password123`** khi mới được tạo. Tài khoản đã tồn tại giữ mật khẩu đang dùng. Các tài khoản mẫu chỉ dùng trong môi trường phát triển hoặc demo. Đăng ký trên web dùng tên tài khoản và email. Mật khẩu mới dài **6–30 ký tự**, chỉ dùng chữ cái không dấu `A–Z`, `a–z` hoặc chữ số `0–9`.
+
+### Cập nhật và dừng
+
+- Sau khi kéo thay đổi, chạy `docker compose up -d --build` từ thư mục gốc. Nếu chỉ sửa mã frontend, dùng `docker compose up -d --build frontend`.
+- Khi chỉ sửa tệp Python đang được mount từ máy, chạy `docker compose restart backend celery_worker` để nạp lại. Nếu sửa thư viện Python hoặc Dockerfile, build lại.
+- Xem log với `docker compose logs -f backend celery_worker`. Nhấn Ctrl+C để thoát xem log.
+- Dừng bằng `docker compose down`. PostgreSQL lưu dữ liệu trong volume `postgres_data`; video và kết quả nằm trong các thư mục bind mount của backend. Tùy chọn `-v` xóa volume của Compose và làm mất cơ sở dữ liệu Docker.
+
+<a id="demo"></a>
+
+## 2. Thử luồng nộp bài và chấm điểm
+
+1. Mở [Bảng tin](http://localhost:3000/feed), đăng nhập bằng `coach_hoang` và bấm **Đăng bài mẫu** nếu muốn dùng video thật. Có thể dùng bài mẫu của script seed để thử giao diện và luồng chấm ở chế độ `mock`. Video seed là hình người que. Để thử nhận diện pose, hãy dùng video có người thật, thấy rõ toàn thân và động tác.
+2. Đăng xuất, đăng nhập bằng `student_nam`. Mở **Luyện tập & Nộp bài**, chọn bài mẫu rồi bấm nút nộp bài. Nếu đang xem bài tập của HLV trên Bảng tin, có thể nộp trực tiếp từ bài viết.
+3. Chọn một video hoặc hai video quay cùng động tác từ góc trái và góc phải. Để dùng được cả các luồng upload hiện có, nên dùng **MP4, mỗi clip từ 10 giây và dưới 100 MB**. Có thể thử lại bằng chính video mẫu để kiểm tra hai video đối sánh được.
+4. Mở kết quả từ bài nộp hoặc lịch sử luyện tập. Khi xử lý xong, xem điểm, nhận xét, video đối sánh và báo cáo HTML nếu có. Bài nộp gắn với một bài đăng có thể nhận bình luận điểm tự động. Có thể chia sẻ kết quả từ trang chi tiết bài nộp.
+5. Nếu tạo được tệp phân tích, mục **Ba khung** hiển thị video gốc, điểm khớp 2D và khung xương 3D ước lượng cho từng video. Tính năng này dùng MediaPipe riêng với pipeline chấm điểm. Khi kiểm tra độ chính xác, xem **Nguồn pose** trong báo cáo để biết mô hình thực sự được dùng.
+
+<a id="chay-truc-tiep"></a>
+
+## 3. Chạy trực tiếp để phát triển
+
+Dùng **Python 3.11**, **Node.js 18+** và **FFmpeg**. Kiểm tra `ffmpeg -version`. Các lệnh dưới đây dành cho **Windows PowerShell**, chạy từ thư mục gốc của repo trong hai terminal riêng. Nếu bộ Docker còn chiếm cổng 3000 hoặc 8000, dừng bộ đó trước.
+
+**Terminal 1 – Backend**
+
+```powershell
+Set-Location backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+
+$env:AI_ESTIMATOR_TYPE = "mock"
+$env:DATABASE_URL = "sqlite:///./app.db"
+$env:CELERY_BROKER_URL = "redis://127.0.0.1:1/0"
+.\.venv\Scripts\python.exe seed_data.py
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
+```
+
+Với cấu hình trên backend chạy bằng SQLite và xử lý trực tiếp trong request khi Redis không khả dụng. Dữ liệu này tách với PostgreSQL của Docker. Các biến PowerShell ở trên áp dụng trong terminal hiện tại và được ưu tiên hơn tệp `.env`.
+
+**Terminal 2 – Frontend**
+
+```powershell
+Set-Location frontend
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+npm ci
+npm run dev
+```
+
+Mở [localhost:3000](http://localhost:3000). Nếu dùng macOS/Linux, có thể tạo môi trường với `python3.11 -m venv .venv`, dùng `.venv/bin/python`, `cp` và `export` thay cho các lệnh PowerShell tương ứng.
+
+Để kích hoạt **Ba khung** khi chạy backend trực tiếp, lấy mô hình Pose Landmarker Full từ URL được ghim trong [backend/Dockerfile](backend/Dockerfile). Đặt tệp vào `backend/storage/models/pose_landmarker_full.task` hoặc đặt `POSE_PREVIEW_MODEL` trỏ tới tệp. Bản Docker đã tải mô hình này lúc build.
+
+<a id="cau-hinh-ai"></a>
+
+## 4. Chọn chế độ AI và kết nối Colab
+
+`AI_ESTIMATOR_TYPE` nhận một tên hoặc danh sách phân tách bằng dấu phẩy. Engine thử lần lượt và dùng bộ ước lượng đầu tiên trả được kết quả.
+
+| Giá trị | Nguồn pose dùng để chấm |
+| --- | --- |
+| `mock` | Pose giả lập, phù hợp để thử quy trình |
+| `yolo` | Nhận diện khớp 2D từ video bằng YOLO. Compose mặc định dùng `yolo11n-pose.pt` |
+| `precomputed` | Đọc pose đã xuất sẵn, ví dụ `abc.pkl`, `abc.pt` hoặc `abc.npz` đặt cạnh `abc.mp4` |
+| `remote` | Gửi video sang máy có GPU đang chạy pose server, ví dụ GVHMR trên Colab |
+
+Pipeline mặc định căn chỉnh chuỗi chuyển động bằng DTW và tính sai lệch khớp bằng PA-MPJPE. Có thể nộp hai góc quay để chấm theo từng góc. Hợp nhất hai góc thành pose 3D cần dữ liệu hiệu chỉnh camera và bộ ước lượng tương thích.
+
+### Chạy GVHMR từ Colab
+
+1. Mở [notebook MotionAI Colab GPU Server](colab/MotionAI_Colab_GPU_Server.ipynb) và chọn runtime GPU. Làm theo các bước trong notebook.
+2. Tải mô hình cơ thể theo hướng dẫn cấp phép trong notebook. Cấu trúc Drive được notebook đọc là `MyDrive/GVHMR_checkpoints/body_models/smplx/SMPLX_NEUTRAL.npz` và `MyDrive/GVHMR_checkpoints/body_models/smpl/SMPL_NEUTRAL.pkl`.
+3. Dùng URL tunnel và khóa mà notebook in ra. Với Docker, nhập vào `.env` ở thư mục gốc. Nếu chạy trực tiếp, cấu hình trong `backend/.env` và cập nhật hoặc bỏ giá trị `AI_ESTIMATOR_TYPE=mock` trong terminal nếu đã đặt.
+
+```dotenv
+AI_ESTIMATOR_TYPE=remote,precomputed,yolo,mock
+AI_REMOTE_URL=https://duong-dan-tunnel-cua-ban
+AI_REMOTE_API_KEY=khoa-duoc-notebook-in-ra
+```
+
+4. Với Docker, chạy `docker compose up -d backend celery_worker` để áp dụng biến mới cho cả API và worker. Với backend trực tiếp, chạy lại Uvicorn. Nộp một video mới rồi đối chiếu **Nguồn pose** trong báo cáo. Nếu thay thứ tự fallback, chỉ đặt `AI_ESTIMATOR_TYPE=remote` khi muốn việc thử GVHMR báo lỗi rõ ràng nếu server GPU gặp sự cố.
+5. Khi notebook tạo tunnel hoặc khóa mới, cập nhật lại hai biến `AI_REMOTE_*`. Giữ bí mật khóa API và các tệp cấu hình thật. Các tệp `.env` cục bộ đã được Git bỏ qua.
+
+### Vị trí cấu hình
+
+| Tệp | Phạm vi |
+| --- | --- |
+| `.env` ở gốc | Docker Compose đọc các biến được tham chiếu trong [docker-compose.yml](docker-compose.yml), gồm cấu hình estimator, URL và khóa Colab, trọng số YOLO |
+| `backend/.env` | Cấu hình FastAPI và worker, ví dụ giới hạn upload, `JWT_SECRET_KEY`, `AI_CAMERA_CALIB_PATH`, Firebase tùy chọn. Trong Docker các biến được Compose truyền vào service có độ ưu tiên cao hơn |
+| `frontend/.env.local` | Cấu hình Next.js khi chạy trực tiếp. `NEXT_PUBLIC_API_URL` mặc định là `http://localhost:8000/api/v1`. Nếu thay địa chỉ API cho bản phân phối, dùng địa chỉ truy cập được từ trình duyệt, cấu hình CORS tương ứng và build lại frontend |
+
+<a id="kien-truc"></a>
+
+## 5. Kiến trúc, API và kiểm thử
+
+```text
+Trình duyệt → Next.js → FastAPI → PostgreSQL (Docker) hoặc SQLite (chạy trực tiếp)
+                            ↓
+                          Redis → Celery worker → AI engine
+                                      ↓
+                   Điểm, video đối sánh, báo cáo và bình luận kết quả
+```
+
+| Thư mục | Khi cần tìm |
+| --- | --- |
+| [frontend/src/app](frontend/src/app) | Trang Bảng tin, khóa học, luyện tập, kết quả, tin nhắn, thông báo và quản trị |
+| [frontend/src/components](frontend/src/components) | Biểu mẫu đăng nhập/đăng ký, bài đăng, hộp nộp video và trình phát |
+| [frontend/src/services](frontend/src/services) | `apiClient.ts` cho REST v1, `api.ts` cho API theo đặc tả |
+| [backend/app/api](backend/app/api) | Router của hai bộ API |
+| [backend/app/services](backend/app/services), [backend/app/repositories](backend/app/repositories) | Nghiệp vụ đăng nhập, khóa học, bài tập, bài đăng, bài nộp và truy vấn dữ liệu |
+| [backend/app/workers](backend/app/workers), [backend/ai_engine](backend/ai_engine) | Hàng đợi chấm, trích pose, đối sánh, dựng video và báo cáo |
+| [backend/tests](backend/tests), [colab](colab) | Kiểm thử backend và notebook GPU |
+
+### Tìm endpoint
+
+- **REST v1** dùng tiền tố `/api/v1`. Ví dụ `POST /api/v1/auth/register` nhận JSON, `POST /api/v1/auth/login` nhận form và các endpoint cần đăng nhập dùng header `Authorization: Bearer <token>`.
+- **API theo đặc tả** dùng `POST /api/<tên_api>`, nhận tham số trong form và trường `token` khi cần. Phản hồi theo dạng `{code, message, data}`, mã `1000` là thành công. Có tiền tố tương thích `/it4788/<tên_api>` cho client cũ.
+- **Chấm điểm và bài nộp** có `GET /api/v1/submissions/{id}`, `GET /api/v1/submissions/{id}/pose-preview/{angle}` và các API theo đặc tả `get_submission`, `get_grading_result`, `set_grading_result`.
+- **Đăng ký bằng số điện thoại theo đặc tả** dùng `signup`, `check_verify_code` và `change_info_after_signup`. Môi trường demo tạo mã xác thực nội bộ. Thông báo đẩy ra thiết bị cần cấu hình Firebase.
+
+### Kiểm thử khi sửa mã
+
+Trong `frontend`, chạy:
+
+```bash
+npm run build
+```
+
+Trong `backend`, dùng môi trường Python kiểm thử riêng. Bộ kiểm thử tự khởi tạo SQLite và thư mục lưu trữ tạm.
+
+```bash
+python -m pytest
+```
+
+Nếu gặp lỗi `Client.__init__() got an unexpected keyword argument 'app'` lúc nạp test, cài phiên bản HTTPX tương thích với Starlette trong môi trường kiểm thử rồi chạy lại:
+
+```bash
+python -m pip install "httpx>=0.27,<0.28"
+python -m pytest
+```
+
+Khi làm việc nhóm, cập nhật từ `main` trước khi tạo nhánh tính năng, kiểm tra lại luồng vừa sửa và mở pull request. Trong mô tả PR, ghi trang hoặc API đã thay đổi, cách thử và chế độ AI đã dùng. Giữ dữ liệu mẫu riêng trên máy từng người. Git hiện bỏ qua tệp môi trường thật, cơ sở dữ liệu, video và kết quả phân tích.
+
+<a id="xu-ly-loi"></a>
+
+## 6. Xử lý lỗi thường gặp
+
+| Hiện tượng | Kiểm tra |
+| --- | --- |
+| Không vào được trang web | Xem `docker compose ps`. Nếu cổng 3000 hoặc 8000 đã được dùng, dừng dịch vụ đang chiếm cổng rồi thử lại |
+| Web mở được nhưng không tải dữ liệu | Mở [FastAPI](http://localhost:8000) để kiểm tra kết nối. Kiểm tra `NEXT_PUBLIC_API_URL` và địa chỉ frontend trong CORS |
+| Bảng tin hoặc lớp học trống sau khi clone | Chạy `docker compose exec backend python seed_data.py` sau khi API sẵn sàng. Script seed tạo dữ liệu lần đầu và giữ dữ liệu đã có |
+| Bài nộp chờ lâu | Dùng `docker compose logs -f celery_worker backend`. Nếu Redis hoạt động nhưng worker đã dừng, bật worker bằng `docker compose up -d celery_worker` |
+| Nộp video lỗi hoặc không thấy Ba khung | Dùng video MP4 từ 10 giây, thấy rõ người tập. Xem log về FFmpeg, mô hình Pose Landmarker và quá trình dựng video |
+| Điểm hiển thị nhưng chưa dùng GVHMR | Xem **Nguồn pose** trong báo cáo. Kiểm tra URL và khóa Colab, theo dõi log worker và áp dụng lại cấu hình cho cả hai service |
+| Máy báo hết đĩa lúc build | Kiểm tra dung lượng dành cho Docker Desktop. Image backend có PyTorch CPU, OpenCV và mô hình MediaPipe |

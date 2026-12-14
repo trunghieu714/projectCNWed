@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { call, errorMessage } from "../../services/api";
-import { passwordError } from "../../lib/validation";
+import { PASSWORD_FORMAT, passwordError } from "../../lib/validation";
 import { useAuth } from "../../context/AuthContext";
 import { UserBrief } from "../../types/spec";
 import { Avatar, ErrorBox, Spinner } from "../../components/common/ui";
@@ -78,7 +78,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-[680px] space-y-4 px-2 py-4">
       <h1 className="text-2xl font-bold">Cài đặt</h1>
       {error && <ErrorBox message={error} />}
-      {msg && <p className="rounded-md bg-ui-blueLight p-3 text-sm text-ui-blue">{msg}</p>}
+      {msg && <p className="rounded-md bg-ui-accentSoft p-3 text-sm text-ui-accent">{msg}</p>}
 
       <section className="card space-y-3 p-4">
         <h2 className="text-lg font-bold">Thông báo đẩy</h2>
@@ -111,8 +111,13 @@ export default function SettingsPage() {
 
       <form onSubmit={changePassword} className="card space-y-2 p-4">
         <h2 className="text-lg font-bold">Đổi mật khẩu</h2>
-        <input className="input" type="password" placeholder="Mật khẩu hiện tại" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} />
-        <input className="input" type="password" placeholder="Mật khẩu mới" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+        <label htmlFor="settings-current-password" className="block text-sm font-semibold">Mật khẩu hiện tại</label>
+        <input id="settings-current-password" className="input" type="password" autoComplete="current-password" required value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} />
+        <label htmlFor="settings-new-password" className="block text-sm font-semibold">Mật khẩu mới</label>
+        <input id="settings-new-password" className="input" type="password" autoComplete="new-password" required aria-describedby="settings-password-format" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+        <p id="settings-password-format" className="text-xs text-ui-textMuted">
+          {PASSWORD_FORMAT} Mật khẩu mới phải khác mật khẩu hiện tại và số điện thoại đã liên kết.
+        </p>
         <button className="btn-primary">Đổi mật khẩu</button>
       </form>
 

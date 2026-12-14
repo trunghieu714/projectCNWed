@@ -127,7 +127,7 @@ export function Feed({ filter = {}, cacheHome = false, header, emptyText = "Chư
     <div onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="space-y-4">
       {pull > 0 && (
         <div className="flex justify-center" style={{ height: pull }}>
-          <RefreshCw className={`h-6 w-6 text-ui-blue ${pull > 70 ? "animate-spin" : ""}`} style={{ transform: `rotate(${pull * 4}deg)` }} />
+          <RefreshCw className={`h-6 w-6 text-ui-accent ${pull > 70 ? "animate-spin" : ""}`} style={{ transform: `rotate(${pull * 4}deg)` }} />
         </div>
       )}
       {header}

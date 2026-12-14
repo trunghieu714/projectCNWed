@@ -50,27 +50,27 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({ isOpen
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in text-white">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ui-overlay backdrop-blur-sm animate-fade-in text-ui-text">
+      <div className="card relative max-h-[90dvh] w-full max-w-lg overflow-y-auto p-6 shadow-pop">
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 hover:bg-slate-800 rounded-full transition"
+          className="absolute top-5 right-5 text-ui-textMuted hover:text-ui-text p-1 hover:bg-ui-hover rounded-full transition"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="flex items-center gap-3 mb-5">
-          <div className="p-3 bg-blue-500/10 rounded-2xl text-blue-400">
+          <div className="p-3 bg-ui-accentSoft rounded-2xl text-ui-accent">
             <Dumbbell className="w-6 h-6" />
           </div>
           <div>
             <h2 className="text-lg font-bold">Thêm Bài Tập Mẫu Chuẩn (HLV)</h2>
-            <p className="text-xs text-slate-400">Tải lên video hướng dẫn mẫu để học viên luyện tập và đối sánh</p>
+            <p className="text-xs text-ui-textMuted">Tải lên video hướng dẫn mẫu để học viên luyện tập và đối sánh</p>
           </div>
         </div>
 
         {errorMessage && (
-          <div className="mb-4 flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs">
+          <div className="mb-4 flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-ui-red text-xs">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
@@ -78,23 +78,23 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({ isOpen
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Tên bài tập động tác *</label>
+            <label className="block text-xs font-semibold text-ui-textSecondary mb-1">Tên bài tập động tác *</label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ví dụ: Động tác Quay Phải Chuẩn"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+              className="w-full bg-ui-subtle border border-ui-divider rounded-xl px-3.5 py-2.5 text-xs text-ui-text focus:outline-none focus:border-ui-accentHover"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Chủ đề huấn luyện *</label>
+            <label className="block text-xs font-semibold text-ui-textSecondary mb-1">Chủ đề huấn luyện *</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+              className="w-full bg-ui-subtle border border-ui-divider rounded-xl px-3.5 py-2.5 text-xs text-ui-text focus:outline-none focus:border-ui-accentHover"
             >
               <option value="military">Điều lệnh Quân sự</option>
               <option value="sword_dance">Múa kiếm cổ phong</option>
@@ -103,21 +103,21 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({ isOpen
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Mô tả và lưu ý kỹ thuật</label>
+            <label className="block text-xs font-semibold text-ui-textSecondary mb-1">Mô tả và lưu ý kỹ thuật</label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Mô tả các góc độ khuỷu tay, tư thế chân và biên độ cần đạt..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500 resize-none h-20"
+              className="w-full bg-ui-subtle border border-ui-divider rounded-xl px-3.5 py-2.5 text-xs text-ui-text focus:outline-none focus:border-ui-accentHover resize-none h-20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Video bài mẫu chuẩn của HLV *</label>
+            <label className="block text-xs font-semibold text-ui-textSecondary mb-1">Video bài mẫu chuẩn của HLV *</label>
             <div
               onClick={() => fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[110px] ${
-                videoFile ? "border-emerald-500 bg-emerald-500/10" : "border-slate-700 hover:border-blue-500 bg-slate-950"
+                videoFile ? "border-emerald-500 bg-emerald-50" : "border-ui-border hover:border-ui-accentHover bg-ui-subtle"
               }`}
             >
               <input
@@ -127,11 +127,11 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({ isOpen
                 onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
                 className="hidden"
               />
-              <Video className={`w-6 h-6 mb-1.5 ${videoFile ? "text-emerald-400" : "text-slate-400"}`} />
-              <span className="text-xs font-semibold text-white">
+              <Video className={`w-6 h-6 mb-1.5 ${videoFile ? "text-ui-green" : "text-ui-textMuted"}`} />
+              <span className="text-xs font-semibold text-ui-text">
                 {videoFile ? videoFile.name : "Nhấp để chọn file video mẫu (MP4, AVI, MOV)"}
               </span>
-              <span className="text-[10px] text-slate-500 mt-1">Dung lượng tối đa 100MB</span>
+              <span className="text-[10px] text-ui-textMuted mt-1">Dung lượng tối đa 100MB</span>
             </div>
           </div>
 
@@ -140,14 +140,14 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({ isOpen
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold py-2.5 rounded-xl transition"
+              className="flex-1 bg-ui-hover hover:bg-ui-divider text-ui-textSecondary text-xs font-semibold py-2.5 rounded-xl transition"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !title || !videoFile}
-              className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold py-2.5 rounded-xl transition shadow-md shadow-blue-500/20"
+              className="flex-1 flex items-center justify-center gap-2 bg-ui-accent hover:bg-ui-accentHover disabled:opacity-50 text-white text-xs font-semibold py-2.5 rounded-xl transition shadow-md shadow-ui-accent/10"
             >
               {isSubmitting ? (
                 <>

@@ -1,5 +1,4 @@
 /** @type {import('tailwindcss').Config} */
-// Mã màu dùng chung cho các trang mới được lưu tập trung trong src/theme/colors.json (Slide 36)
 const colors = require("./src/theme/colors.json");
 
 module.exports = {
@@ -11,17 +10,11 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: '#eff6ff',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-        },
         ui: colors.ui,
       },
       boxShadow: {
-        card: "0 10px 15px -3px rgba(0, 0, 0, 0.3)",
-        pop: "0 25px 50px -12px rgba(0, 0, 0, 0.6)",
+        card: "0 2px 4px -2px rgb(15 23 42 / 0.10), 0 8px 22px -16px rgb(15 23 42 / 0.22)",
+        pop: "0 24px 48px -20px rgb(15 23 42 / 0.34)",
       },
       keyframes: {
         "slide-up": { "0%": { transform: "translateY(100%)" }, "100%": { transform: "translateY(0)" } },

@@ -7,10 +7,10 @@ import unicodedata
 from typing import List, Optional
 
 PHONE_INVALID_MSG = "Số điện thoại không đúng định dạng."
-PASSWORD_INVALID_MSG = "Mật khẩu phải từ 6 đến 30 ký tự, không chứa ký tự đặc biệt và không trùng số điện thoại."
+PASSWORD_INVALID_MSG = "Từ 6 đến 30 ký tự, chỉ dùng chữ cái không dấu (A–Z, a–z) hoặc chữ số (0–9)."
 
 _PHONE_RE = re.compile(r"^0\d{9}$")
-_PASSWORD_RE = re.compile(r"^[A-Za-z0-9]{6,30}$")
+_PASSWORD_RE = re.compile(r"[A-Za-z0-9]{6,30}")
 _USERNAME_FORBIDDEN_RE = re.compile(r"[<>{}\[\]\\/@#$%^&*=+|~`\"';:!?]")
 _URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -20,10 +20,10 @@ def is_valid_phone(phone: Optional[str]) -> bool:
 
 def password_error(password: Optional[str], phone: Optional[str] = None) -> Optional[str]:
     """Slide 24: mật khẩu không phải là số điện thoại, không chứa ký tự đặc biệt."""
-    if not password or not _PASSWORD_RE.match(password):
+    if not password or not _PASSWORD_RE.fullmatch(password):
         return PASSWORD_INVALID_MSG
     if phone and password == phone.strip():
-        return PASSWORD_INVALID_MSG
+        return "Mật khẩu không được trùng số điện thoại."
     return None
 
 def username_error(username: Optional[str], phone: Optional[str] = None) -> Optional[str]:

@@ -181,9 +181,9 @@ export function Skeleton3DViewer({ url, time }: { url: string; time?: number }) 
   }, [draw]);
 
   if (failed) {
-    return <p className="text-xs text-slate-500">Bài nộp này chưa có dữ liệu khung xương 3D (chấm trước khi có tính năng này).</p>;
+    return <p className="text-xs text-ui-textMuted">Bài nộp này chưa có dữ liệu khung xương 3D (chấm trước khi có tính năng này).</p>;
   }
-  if (!data) return <p className="text-xs text-slate-500">Đang tải khung xương 3D...</p>;
+  if (!data) return <p className="text-xs text-ui-textMuted">Đang tải khung xương 3D...</p>;
 
   const f = data.frames[Math.min(idx, data.frames.length - 1)];
   const mean = f.e.reduce((a, b) => a + b, 0) / f.e.length;
@@ -202,14 +202,14 @@ export function Skeleton3DViewer({ url, time }: { url: string; time?: number }) 
             <button
               key={s}
               onClick={() => { setSide(s); setIdx(0); }}
-              className={`rounded-lg px-3 py-1 font-semibold ${s === side ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}
+              className={`rounded-lg px-3 py-1 font-semibold ${s === side ? "bg-ui-accent text-white" : "bg-ui-hover text-ui-textSecondary hover:bg-ui-divider"}`}
             >
               {SIDE_LABELS[s] || s}
             </button>
           ))}
         <button
           onClick={() => setPlaying((p) => !p)}
-          className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1 font-semibold text-slate-200 hover:bg-slate-700"
+          className="inline-flex items-center gap-1 rounded-lg bg-ui-hover px-3 py-1 font-semibold text-ui-text hover:bg-ui-divider"
         >
           {playing ? <><Pause className="h-3.5 w-3.5" /> Dừng</> : <><Play className="h-3.5 w-3.5" /> Tự phát</>}
         </button>
@@ -226,7 +226,7 @@ export function Skeleton3DViewer({ url, time }: { url: string; time?: number }) 
           value={mode}
           onChange={(e) => setMode(e.target.value as Mode)}
           aria-label="Chế độ hiển thị khung xương"
-          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200"
+          className="rounded-lg border border-ui-border bg-ui-card px-2 py-1 text-ui-text"
         >
           <option value="overlay">Chồng lên nhau</option>
           <option value="side">Cạnh nhau</option>
@@ -237,7 +237,7 @@ export function Skeleton3DViewer({ url, time }: { url: string; time?: number }) 
       <canvas
         ref={canvasRef}
         aria-label="Khung xương 3D HLV và học viên"
-        className="h-[380px] w-full cursor-grab touch-none rounded-xl border border-slate-800"
+        className="h-[380px] w-full cursor-grab touch-none rounded-xl border border-ui-divider"
         onPointerDown={(e) => { drag.current = [e.clientX, e.clientY]; e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => {
           if (!drag.current) return;
@@ -248,11 +248,11 @@ export function Skeleton3DViewer({ url, time }: { url: string; time?: number }) 
         }}
         onPointerUp={() => { drag.current = null; }}
       />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ui-textMuted">
         <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: COACH }} />HLV</span>
         <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: STUDENT }} />Học viên</span>
         <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: BAD }} />Khớp lệch &gt; {Math.round(data.tolerance * 100)}%</span>
-        <span className="text-slate-300">
+        <span className="text-ui-textSecondary">
           Frame HLV {f.cf} ↔ HV {f.sf}{f.t !== null ? ` (${f.t.toFixed(2)}s)` : ""} · lệch TB {Math.round(mean * 100)}%
           {worst.length ? ` · khớp lệch: ${worst.join(", ")}` : " · không có khớp vượt ngưỡng"}
         </span>

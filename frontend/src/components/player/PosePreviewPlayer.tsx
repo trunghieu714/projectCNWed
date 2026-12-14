@@ -37,7 +37,7 @@ export function PosePreviewPlayer({ submissionId, angle, showAngle, autoLoad = f
 
   return (
     <div className="space-y-2">
-      {showAngle && <p className="text-sm font-medium text-slate-300">Video {angle}</p>}
+      {showAngle && <p className="text-sm font-medium text-ui-textSecondary">Video {angle}</p>}
       {url ? (
         <video src={url} controls playsInline className="w-full max-h-[75vh] rounded-xl bg-black" />
       ) : (
@@ -45,12 +45,12 @@ export function PosePreviewPlayer({ submissionId, angle, showAngle, autoLoad = f
           type="button"
           disabled={requested}
           onClick={() => { setFailed(false); setRequested(true); }}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
+          className="rounded-lg bg-ui-accent px-4 py-2 text-sm font-semibold text-white hover:bg-ui-accentHover disabled:opacity-60"
         >
           {requested ? "Đang tải video…" : failed ? "Thử tải lại" : "Xem video phân tích"}
         </button>
       )}
-      {failed && <p role="alert" className="text-sm text-rose-300">Chưa tải được video phân tích.</p>}
+      {failed && <p role="alert" className="text-sm text-ui-red">Chưa tải được video phân tích.</p>}
     </div>
   );
 }

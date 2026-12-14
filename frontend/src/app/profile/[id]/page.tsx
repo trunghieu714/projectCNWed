@@ -76,12 +76,12 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <div className="border-b border-slate-800 bg-slate-900/80">
+      <div className="border-b border-ui-divider bg-ui-card">
         <div className="mx-auto max-w-[940px]">
           <div className="relative h-48 rounded-b-lg bg-gradient-to-b from-ui-divider to-ui-border sm:h-72"
             style={info.cover_image ? { backgroundImage: `url(${mediaUrl(info.cover_image)})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} />
           <div className="flex flex-col items-center gap-3 px-4 pb-4 sm:flex-row sm:items-end">
-            <div className="-mt-16 rounded-full border-4 border-slate-950"><Avatar src={info.avatar} name={info.username} size={150} /></div>
+            <div className="-mt-16 rounded-full border-4 border-ui-divider"><Avatar src={info.avatar} name={info.username} size={150} /></div>
             <div className="flex-1 text-center sm:text-left">
               <h1 className="text-3xl font-bold">{info.full_name || info.username}</h1>
               <div className="flex flex-wrap items-center justify-center gap-2 text-ui-textSecondary sm:justify-start">

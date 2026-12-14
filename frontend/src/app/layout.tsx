@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Navbar } from "../components/common/Navbar";
+import { AppFrame } from "../components/common/AppFrame";
 import { Footer } from "../components/common/Footer";
 import { AuthProvider } from "../context/AuthContext";
 
 export const metadata: Metadata = {
-  title: "Skill Assessment Platform - AI Motion Coaching",
+  title: "MotionAI Coach",
   description:
-    "Hệ thống Đánh giá Kỹ năng Vận động qua Video sử dụng Pose Estimation 3D + DTW kết hợp Mạng Xã Hội Luyện Tập",
+    "Chia sẻ buổi tập, trao đổi với học viên và huấn luyện viên, và nộp video để AI chấm điểm.",
 };
 
 export default function RootLayout({
@@ -17,11 +17,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="vi">
-      <body className="flex flex-col min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-blue-600 selection:text-white">
+      <body className="flex min-h-screen flex-col antialiased selection:bg-ui-accent selection:text-white">
         <AuthProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <AppFrame footer={<Footer />}>{children}</AppFrame>
         </AuthProvider>
       </body>
     </html>

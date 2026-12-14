@@ -4,7 +4,10 @@ import io
 import pytest
 from fastapi.testclient import TestClient
 from main import app
-from app.core.database import Base, engine, init_db
+from app.core.database import Base, SessionLocal, engine, init_db
+from app.core.text_rules import PASSWORD_INVALID_MSG
+from app.models.entities import UserRole
+from app.repositories.user_repository import UserRepository
 
 client = TestClient(app)
 
@@ -12,6 +15,38 @@ client = TestClient(app)
 def setup_test_db():
     init_db()
     yield
+
+@pytest.mark.parametrize("password", ["Ab123", "a" * 31, "Ab123!", "Abc 123", "Đ12345", "Abc123\n"])
+def test_register_rejects_invalid_password_format(password):
+    response = client.post("/api/v1/auth/register", json={
+        "username": "password_format_test",
+        "email": "password_format_test@example.com",
+        "password": password,
+    })
+    assert response.status_code == 400
+    assert response.json()["detail"] == PASSWORD_INVALID_MSG
+
+def test_register_accepts_valid_password_format():
+    response = client.post("/api/v1/auth/register", json={
+        "username": "valid_password_format_test",
+        "email": "valid_password_format_test@example.com",
+        "password": "Abc123",
+    })
+    assert response.status_code == 201
+
+def test_login_accepts_existing_password_with_symbol():
+    with SessionLocal() as db:
+        UserRepository(db).create(
+            username="legacy_password_format_test",
+            email="legacy_password_format_test@example.com",
+            password="Legacy123!",
+            role=UserRole.STUDENT,
+        )
+    response = client.post("/api/v1/auth/login", data={
+        "username": "legacy_password_format_test",
+        "password": "Legacy123!",
+    })
+    assert response.status_code == 200
 
 def test_full_api_workflow():
     # 1. Test Root Endpoint
@@ -23,7 +58,7 @@ def test_full_api_workflow():
     coach_payload = {
         "username": "coach_hoang",
         "email": "coach_hoang@example.com",
-        "password": "Password123!",
+        "password": "Password123",
         "full_name": "Hoàng Minh",
         "role": "coach"
     }
@@ -33,7 +68,7 @@ def test_full_api_workflow():
     # 3. Đăng nhập HLV để lấy JWT Token
     res_login_coach = client.post(
         "/api/v1/auth/login",
-        data={"username": "coach_hoang", "password": "Password123!"}
+        data={"username": "coach_hoang", "password": "Password123"}
     )
     assert res_login_coach.status_code == 200
     coach_token = res_login_coach.json()["access_token"]
@@ -70,14 +105,14 @@ def test_full_api_workflow():
     student_payload = {
         "username": "student_nam",
         "email": "student_nam@example.com",
-        "password": "Password123!",
+        "password": "Password123",
         "full_name": "Lê Văn Nam",
         "role": "student"
     }
     client.post("/api/v1/auth/register", json=student_payload)
     res_login_student = client.post(
         "/api/v1/auth/login",
-        data={"username": "student_nam", "password": "Password123!"}
+        data={"username": "student_nam", "password": "Password123"}
     )
     assert res_login_student.status_code == 200
     student_token = res_login_student.json()["access_token"]

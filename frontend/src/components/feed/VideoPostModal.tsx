@@ -116,7 +116,7 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
           </div>
         </div>
         {mode === "create" && isCoach && (
-          <p className="rounded-md bg-ui-blueLight p-2 text-xs text-ui-blue">
+          <p className="rounded-md bg-ui-accentSoft p-2 text-xs text-ui-accent">
             Bài đăng có video của giáo viên là <b>video chuẩn</b> (bài tập) dùng làm đáp án chấm điểm cho học viên.
           </p>
         )}

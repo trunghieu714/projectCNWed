@@ -108,40 +108,40 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ui-overlay backdrop-blur-sm animate-fade-in">
+      <div className="card relative max-h-[90dvh] w-full max-w-xl overflow-y-auto p-6 shadow-pop">
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 text-slate-400 hover:text-white transition p-1 hover:bg-slate-800 rounded-full"
+          className="absolute top-5 right-5 text-ui-textMuted hover:text-ui-text transition p-1 hover:bg-ui-hover rounded-full"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="flex items-center gap-3 mb-4">
-          <div className="p-3 bg-blue-500/10 rounded-2xl text-blue-400">
+          <div className="p-3 bg-ui-accentSoft rounded-2xl text-ui-accent">
             <UploadCloud className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-white">Nộp Bài Tập Điều Lệnh</h2>
-            <p className="text-xs text-slate-400">{exercise.title}</p>
+            <h2 className="text-lg font-bold text-ui-text">Nộp Bài Tập Điều Lệnh</h2>
+            <p className="text-xs text-ui-textMuted">{exercise.title}</p>
           </div>
         </div>
 
         {/* Auto Hashtags Display */}
-        <div className="mb-4 flex items-center gap-2 bg-slate-800/60 px-3.5 py-2 rounded-xl border border-slate-700/50">
-          <Hash className="w-4 h-4 text-blue-400 shrink-0" />
-          <span className="text-xs text-blue-300 font-mono font-medium">{autoHashtags}</span>
-          <span className="text-[11px] text-slate-500 ml-auto">(Hệ thống tự động gắn)</span>
+        <div className="mb-4 flex items-center gap-2 bg-ui-hover px-3.5 py-2 rounded-xl border border-ui-border">
+          <Hash className="w-4 h-4 text-ui-accent shrink-0" />
+          <span className="text-xs text-ui-accent font-mono font-medium">{autoHashtags}</span>
+          <span className="text-[11px] text-ui-textMuted ml-auto">(Hệ thống tự động gắn)</span>
         </div>
 
         {/* Mô tả bài viết */}
         <div className="mb-4">
-          <label className="block text-xs font-semibold text-slate-300 mb-1.5">Ghi chú / Cảm nghĩ luyện tập</label>
+          <label className="block text-xs font-semibold text-ui-textSecondary mb-1.5">Ghi chú / Cảm nghĩ luyện tập</label>
           <textarea
             value={described}
             onChange={(e) => setDescribed(e.target.value)}
             placeholder="Chia sẻ kinh nghiệm hoặc lưu ý trong quá trình thực hiện động tác..."
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-blue-500 resize-none h-18"
+            className="w-full bg-ui-subtle border border-ui-divider rounded-xl px-3.5 py-2.5 text-xs text-ui-text focus:outline-none focus:border-ui-accentHover resize-none h-18"
           />
         </div>
 
@@ -151,13 +151,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
           <div
             onClick={() => leftFileRef.current?.click()}
             className={`border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[140px] ${
-              leftFile ? "border-emerald-500 bg-emerald-500/5" : "border-slate-700 hover:border-blue-500 bg-slate-950/50"
+              leftFile ? "border-emerald-500 bg-emerald-50" : "border-ui-border hover:border-ui-accentHover bg-ui-subtle"
             }`}
           >
             <input ref={leftFileRef} type="file" accept="video/*" onChange={handleLeftChange} className="hidden" />
-            <Video className={`w-6 h-6 mb-2 ${leftFile ? "text-emerald-400" : "text-slate-400"}`} />
-            <span className="text-xs font-semibold text-white mb-1">Góc Trái (Left Cam)</span>
-            <span className="text-[10px] text-slate-400 truncate max-w-[150px]">
+            <Video className={`w-6 h-6 mb-2 ${leftFile ? "text-ui-green" : "text-ui-textMuted"}`} />
+            <span className="text-xs font-semibold text-ui-text mb-1">Góc Trái (Left Cam)</span>
+            <span className="text-[10px] text-ui-textMuted truncate max-w-[150px]">
               {leftFile ? leftFile.name : "Nhấn để chọn video"}
             </span>
           </div>
@@ -166,13 +166,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
           <div
             onClick={() => rightFileRef.current?.click()}
             className={`border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[140px] ${
-              rightFile ? "border-emerald-500 bg-emerald-500/5" : "border-slate-700 hover:border-blue-500 bg-slate-950/50"
+              rightFile ? "border-emerald-500 bg-emerald-50" : "border-ui-border hover:border-ui-accentHover bg-ui-subtle"
             }`}
           >
             <input ref={rightFileRef} type="file" accept="video/*" onChange={handleRightChange} className="hidden" />
-            <Video className={`w-6 h-6 mb-2 ${rightFile ? "text-emerald-400" : "text-slate-400"}`} />
-            <span className="text-xs font-semibold text-white mb-1">Góc Phải (Tùy chọn)</span>
-            <span className="text-[10px] text-slate-400 truncate max-w-[150px]">
+            <Video className={`w-6 h-6 mb-2 ${rightFile ? "text-ui-green" : "text-ui-textMuted"}`} />
+            <span className="text-xs font-semibold text-ui-text mb-1">Góc Phải (Tùy chọn)</span>
+            <span className="text-[10px] text-ui-textMuted truncate max-w-[150px]">
               {rightFile ? rightFile.name : "Nhấn để chọn video"}
             </span>
           </div>
@@ -180,13 +180,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
 
         {/* Thông báo lỗi / thành công */}
         {errorMessage && (
-          <div className="mb-4 flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs">
+          <div className="mb-4 flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-ui-red text-xs">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
         {successMessage && (
-          <div className="mb-4 flex items-center gap-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 text-xs">
+          <div className="mb-4 flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-ui-green text-xs">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMessage}</span>
           </div>
@@ -197,14 +197,14 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
           <button
             onClick={onClose}
             disabled={isSubmitting}
-            className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold py-3 rounded-xl transition"
+            className="flex-1 bg-ui-hover hover:bg-ui-divider text-ui-textSecondary text-xs font-semibold py-3 rounded-xl transition"
           >
             Hủy
           </button>
           <button
             onClick={handleSubmit}
             disabled={isSubmitting || (!leftFile && !rightFile)}
-            className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold py-3 rounded-xl transition shadow-lg shadow-blue-500/25"
+            className="flex-1 flex items-center justify-center gap-2 bg-ui-accent hover:bg-ui-accentHover disabled:opacity-50 text-white text-xs font-semibold py-3 rounded-xl transition shadow-lg shadow-ui-accent/10"
           >
             {isSubmitting ? (
               <>

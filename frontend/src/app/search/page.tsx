@@ -53,7 +53,7 @@ function SearchInner() {
         <div className="card p-3">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-semibold">Tìm kiếm gần đây</h2>
-            <button className="text-sm text-ui-blue" onClick={() => call("del_saved_search", { all: 1 }).then(() => setHistory([]))}>Xóa tất cả</button>
+            <button className="text-sm text-ui-accent" onClick={() => call("del_saved_search", { all: 1 }).then(() => setHistory([]))}>Xóa tất cả</button>
           </div>
           {history.map((h) => (
             <div key={h.id} className="flex items-center justify-between rounded p-2 hover:bg-ui-hover">

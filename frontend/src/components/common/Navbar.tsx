@@ -3,14 +3,14 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Dumbbell, Users, Video, LogIn, LogOut, User as UserIcon, Menu, X, GraduationCap, Plus, Award, Bell, MessageCircle, Search, Settings, Shield } from "lucide-react";
+import { Activity, Dumbbell, Newspaper, LogIn, LogOut, Menu, X, GraduationCap, Plus, Bell, MessageCircle, Search, Settings, Shield } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { call } from "../../services/api";
 import { CreateExerciseModal } from "../exercise/CreateExerciseModal";
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
-  const { user, tokenData, isAuthenticated, isCoach, isAdmin, logout } = useAuth();
+  const { user, tokenData, isAuthenticated, isCoach, isAdmin, logout, openAuth } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isExerciseModalOpen, setIsExerciseModalOpen] = useState(false);
   const [badge, setBadge] = useState(0);
@@ -38,7 +38,7 @@ export const Navbar: React.FC = () => {
 
   // Dynamic Navigation Links theo vai trò
   const navLinks = [
-    { href: "/", label: "Tổng Quan", icon: Activity },
+    { href: "/feed", label: "Bảng tin", icon: Newspaper },
     {
       href: "/courses",
       label: isCoach ? "Lớp Giảng Dạy" : "Khóa Học",
@@ -49,20 +49,22 @@ export const Navbar: React.FC = () => {
       label: isCoach ? "Quản Lý Bài Tập" : "Luyện Tập & Nộp Bài",
       icon: Dumbbell,
     },
-    { href: "/feed", label: "Cộng Đồng", icon: Users },
   ];
+
+  const isNavActive = (href: string) => pathname === href || pathname?.startsWith(`${href}/`) ||
+    (href === "/feed" && pathname?.startsWith("/posts/"));
 
   return (
     <>
-      <nav className="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 text-white">
+      <nav className="sticky top-0 z-50 border-b border-ui-divider bg-ui-card/95 text-ui-text backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+          <div className="flex h-16 items-center justify-between gap-2">
             {/* Logo Brand */}
-            <Link href="/" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-emerald-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+            <Link href="/feed" aria-label="MotionAI Coach – Bảng tin" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ui-accent">
                 <Activity className="w-5 h-5 text-white" />
               </div>
-              <span className="hidden xl:inline whitespace-nowrap bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
+              <span className="whitespace-nowrap text-base md:hidden xl:inline">
                 MotionAI Coach
               </span>
             </Link>
@@ -71,20 +73,22 @@ export const Navbar: React.FC = () => {
             <div className="hidden md:flex items-center gap-1">
               {navLinks.map((link) => {
                 const Icon = link.icon;
-                const isActive = pathname === link.href;
+                const isActive = isNavActive(link.href);
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
                     title={link.label}
+                    aria-label={link.label}
+                    aria-current={isActive ? "page" : undefined}
                     className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
                       isActive
-                        ? "bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                        ? "bg-ui-accentSoft font-semibold text-ui-accent"
+                        : "text-ui-textSecondary hover:text-ui-text hover:bg-ui-hover"
                     }`}
                   >
                     <Icon className="w-4 h-4" />
-                    <span className="hidden xl:inline whitespace-nowrap">{link.label}</span>
+                    <span className={link.href === "/feed" ? "whitespace-nowrap" : "hidden whitespace-nowrap xl:inline"}>{link.label}</span>
                   </Link>
                 );
               })}
@@ -101,15 +105,16 @@ export const Navbar: React.FC = () => {
                         key={href}
                         href={href}
                         title={label}
+                        aria-label={label}
                         className={`relative p-2 rounded-lg transition border ${
                           pathname?.startsWith(href)
-                            ? "bg-blue-600/20 text-blue-400 border-blue-500/30"
-                            : "bg-slate-800 text-slate-400 hover:text-white border-slate-700"
+                            ? "bg-ui-accentSoft text-ui-accent border-ui-accentBorder"
+                            : "border-transparent text-ui-textMuted hover:bg-ui-hover hover:text-ui-text"
                         }`}
                       >
                         <Icon className="w-4 h-4" />
                         {count > 0 && (
-                          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white">
+                          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] rounded-full bg-ui-red px-1 text-center text-[10px] font-bold leading-[18px] text-white">
                             {count > 99 ? "99+" : count}
                           </span>
                         )}
@@ -121,10 +126,10 @@ export const Navbar: React.FC = () => {
                   {isCoach && (
                     <button
                       onClick={() => setIsExerciseModalOpen(true)}
-                      className="flex items-center gap-1.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-bold py-1.5 px-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95 border border-amber-400/30"
+                      className="btn-primary whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      + Đăng Bài Mẫu (HLV)
+                      Đăng bài mẫu
                     </button>
                   )}
 
@@ -134,17 +139,17 @@ export const Navbar: React.FC = () => {
                     title="Trang cá nhân"
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${
                       isCoach
-                        ? "bg-amber-500/15 border-amber-500/40 text-amber-300 shadow-sm shadow-amber-500/10"
-                        : "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-sm shadow-emerald-500/10"
+                        ? "bg-amber-50 border-amber-200 text-ui-orange shadow-sm shadow-amber-500/10"
+                        : "bg-emerald-50 border-emerald-200 text-ui-green shadow-sm shadow-emerald-500/10"
                     }`}
                   >
                     <span className="text-sm">{isCoach ? "🎖️" : "🎓"}</span>
-                    <span className="hidden xl:inline whitespace-nowrap font-bold text-slate-100">
+                    <span className="hidden max-w-32 truncate font-semibold text-ui-text 2xl:inline">
                       {user?.full_name || user?.username || tokenData?.username}
                     </span>
                     <span
                       className={`whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
-                        isCoach ? "bg-amber-500/30 text-amber-200" : "bg-emerald-500/30 text-emerald-200"
+                        isCoach ? "bg-amber-50 text-ui-orange" : "bg-emerald-50 text-ui-green"
                       }`}
                     >
                       {isAdmin ? "Quản Trị" : isCoach ? "Huấn Luyện Viên" : "Học Viên"}
@@ -153,20 +158,22 @@ export const Navbar: React.FC = () => {
 
                   <button
                     onClick={logout}
-                    className="p-2 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition border border-slate-700"
+                    className="rounded-lg p-2 text-ui-textMuted transition hover:bg-rose-50 hover:text-ui-red"
                     title="Đăng xuất"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
-                <Link
-                  href="/login"
-                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-md shadow-blue-500/20"
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => openAuth()}
+                  className="btn-primary"
                 >
                   <LogIn className="w-4 h-4" />
-                  Đăng Nhập
-                </Link>
+                  Đăng nhập
+                </button>
               )}
             </div>
 
@@ -174,7 +181,9 @@ export const Navbar: React.FC = () => {
             <div className="flex md:hidden">
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-white"
+                aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
+                aria-expanded={mobileMenuOpen}
+                className="p-2 rounded-lg bg-ui-hover text-ui-textMuted hover:text-ui-text"
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
@@ -184,13 +193,14 @@ export const Navbar: React.FC = () => {
 
         {/* Mobile Menu Dropdown */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-b border-slate-800 bg-slate-900 px-4 pt-2 pb-4 space-y-2">
+          <div className="md:hidden border-b border-ui-divider bg-ui-card px-4 pt-2 pb-4 space-y-2">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-md text-base font-medium text-slate-300 hover:text-white hover:bg-slate-800"
+                aria-current={isNavActive(link.href) ? "page" : undefined}
+                className={`block px-3 py-2 rounded-md text-base font-medium ${isNavActive(link.href) ? "bg-ui-accentSoft text-ui-accent" : "text-ui-textSecondary hover:text-ui-text hover:bg-ui-hover"}`}
               >
                 {link.label}
               </Link>
@@ -201,10 +211,10 @@ export const Navbar: React.FC = () => {
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between px-3 py-2 rounded-md text-base font-medium text-slate-300 hover:text-white hover:bg-slate-800"
+                  className="flex items-center justify-between px-3 py-2 rounded-md text-base font-medium text-ui-textSecondary hover:text-ui-text hover:bg-ui-hover"
                 >
                   {link.label}
-                  {link.count > 0 && <span className="rounded-full bg-rose-500 px-2 text-xs font-bold text-white">{link.count}</span>}
+                  {link.count > 0 && <span className="rounded-full bg-ui-red px-2 text-xs font-bold text-white">{link.count}</span>}
                 </Link>
               ))}
             {isCoach && (
@@ -213,7 +223,7 @@ export const Navbar: React.FC = () => {
                   setMobileMenuOpen(false);
                   setIsExerciseModalOpen(true);
                 }}
-                className="w-full text-left px-3 py-2 rounded-md text-base font-bold text-amber-400 hover:bg-slate-800"
+                className="w-full text-left px-3 py-2 rounded-md text-base font-bold text-ui-orange hover:bg-ui-hover"
               >
                 + Đăng Bài Mẫu Mới (HLV)
               </button>
@@ -224,18 +234,22 @@ export const Navbar: React.FC = () => {
                   logout();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 rounded-md text-base font-medium text-rose-400 hover:bg-slate-800"
+                className="w-full text-left px-3 py-2 rounded-md text-base font-medium text-ui-red hover:bg-ui-hover"
               >
                 Đăng xuất ({user?.username} - {isCoach ? "HLV" : "Học Viên"})
               </button>
             ) : (
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-md text-base font-medium text-blue-400 hover:bg-slate-800"
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openAuth();
+                }}
+                className="block w-full rounded-md px-3 py-2 text-left text-base font-medium text-ui-accent hover:bg-ui-hover"
               >
-                Đăng Nhập / Đăng Ký
-              </Link>
+                Đăng nhập / Đăng ký
+              </button>
             )}
           </div>
         )}

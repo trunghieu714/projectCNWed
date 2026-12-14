@@ -3,9 +3,11 @@
  * Thông báo dùng chung một câu cho mọi màn hình (Slide 34): đăng nhập và đăng ký cùng báo
  * "Số điện thoại không đúng định dạng."
  */
+export const PASSWORD_FORMAT = "Từ 6 đến 30 ký tự, chỉ dùng chữ cái không dấu (A–Z, a–z) hoặc chữ số (0–9).";
+
 export const MESSAGES = {
   phone: "Số điện thoại không đúng định dạng.",
-  password: "Mật khẩu phải từ 6 đến 30 ký tự, không chứa ký tự đặc biệt và không trùng số điện thoại.",
+  password: PASSWORD_FORMAT,
   network: "Mất kết nối mạng. Vui lòng kiểm tra Internet và thử lại.",
   server: "Không kết nối được máy chủ hoặc dữ liệu trả về không đúng định dạng.",
 };
@@ -21,7 +23,7 @@ export function phoneError(phone: string): string | null {
 
 export function passwordError(password: string, phone?: string): string | null {
   if (!/^[A-Za-z0-9]{6,30}$/.test(password || "")) return MESSAGES.password;
-  if (phone && password === phone.trim()) return MESSAGES.password;
+  if (phone && password === phone.trim()) return "Mật khẩu không được trùng số điện thoại.";
   return null;
 }
 

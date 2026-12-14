@@ -24,7 +24,7 @@ const REPORT_SUBJECTS = ["Nội dung không phù hợp", "Spam", "Bạo lực", 
 
 export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved }) => {
   const router = useRouter();
-  const { isAuthenticated, tokenData } = useAuth();
+  const { isAuthenticated, tokenData, openAuth } = useAuth();
   const [post, setPost] = useState<Post>(initialPost);
   const [likesCount, setLikesCount] = useState<number>(initialPost.likes_count);
   const [isLiked, setIsLiked] = useState<boolean>(!!initialPost.is_liked);
@@ -57,7 +57,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
   }, [initialPost.id, initialPost.comments]);
 
   const requireLogin = () => {
-    if (!isAuthenticated) router.push("/login");
+    if (!isAuthenticated) openAuth();
     return isAuthenticated;
   };
 
@@ -181,29 +181,29 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
   const isLong = content.length > PREVIEW_CHARS;
 
   return (
-    <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-5 shadow-lg text-white">
+    <div className="card p-4 sm:p-5">
       {/* Header bài đăng */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-3">
-          <Link href={`/profile/${post.user_id}`} className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-sm">
+          <Link href={`/profile/${post.user_id}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ui-accentSoft text-sm font-bold text-ui-accent">
             {post.author?.username?.[0]?.toUpperCase() || <UserIcon className="w-5 h-5" />}
           </Link>
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Link href={`/profile/${post.user_id}`} className="font-semibold text-sm hover:underline">{post.author?.username || `User #${post.user_id}`}</Link>
-              <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full border border-slate-700 uppercase font-semibold">
+              <span className="text-[10px] bg-ui-hover text-ui-textMuted px-2 py-0.5 rounded-full border border-ui-border uppercase font-semibold">
                 {post.author?.role || "student"}
               </span>
               {post.is_exercise && (
-                <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30 font-semibold">
+                <span className="text-[10px] bg-amber-50 text-ui-orange px-2 py-0.5 rounded-full border border-amber-200 font-semibold">
                   Bài tập · {post.submissions_count ?? 0} bài nộp
                 </span>
               )}
               {post.lecturer && (
-                <span className="text-[11px] text-slate-400">nộp bài của <span className="font-semibold text-slate-300">{post.lecturer.username}</span></span>
+                <span className="text-[11px] text-ui-textMuted">nộp bài của <span className="font-semibold text-ui-textSecondary">{post.lecturer.username}</span></span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-ui-textMuted">
               <Link href={`/posts/${post.id}`} className="hover:underline">{formatDate(post.created_at)}</Link>
               {(post.edited_times ?? 0) > 0 && " · Đã chỉnh sửa"}
             </p>
@@ -212,24 +212,24 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
 
         {isAuthenticated && (
           <div className="relative">
-            <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" aria-label="Tùy chọn">
+            <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg text-ui-textMuted hover:text-ui-text hover:bg-ui-hover transition" aria-label="Tùy chọn">
               <MoreHorizontal className="w-4 h-4" />
             </button>
             {menuOpen && (
-              <div className="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-slate-700 bg-slate-900 p-1 text-xs shadow-2xl" onMouseLeave={() => setMenuOpen(false)}>
+              <div className="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-ui-border bg-ui-card p-1 text-xs shadow-2xl" onMouseLeave={() => setMenuOpen(false)}>
                 {post.can_edit && (
-                  <button onClick={() => { setMenuOpen(false); setModal("edit"); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-800"><Pencil className="w-3.5 h-3.5" /> Chỉnh sửa bài viết</button>
+                  <button onClick={() => { setMenuOpen(false); setModal("edit"); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-ui-hover"><Pencil className="w-3.5 h-3.5" /> Chỉnh sửa bài viết</button>
                 )}
                 {post.can_delete && (
-                  <button onClick={handleDelete} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-rose-400 hover:bg-slate-800"><Trash2 className="w-3.5 h-3.5" /> Xóa bài viết</button>
+                  <button onClick={handleDelete} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-ui-red hover:bg-ui-hover"><Trash2 className="w-3.5 h-3.5" /> Xóa bài viết</button>
                 )}
                 {!isOwner && (
-                  <button onClick={() => { setMenuOpen(false); setModal("report"); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-800"><Flag className="w-3.5 h-3.5" /> Báo cáo bài viết</button>
+                  <button onClick={() => { setMenuOpen(false); setModal("report"); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-ui-hover"><Flag className="w-3.5 h-3.5" /> Báo cáo bài viết</button>
                 )}
                 {!isOwner && (
-                  <button onClick={handleBlock} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-800"><Ban className="w-3.5 h-3.5" /> Chặn {post.author?.username}</button>
+                  <button onClick={handleBlock} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-ui-hover"><Ban className="w-3.5 h-3.5" /> Chặn {post.author?.username}</button>
                 )}
-                {isOwner && !post.can_edit && !post.can_delete && <p className="px-3 py-2 text-slate-500">Bài tập đã có học viên nộp nên không thể sửa / xóa.</p>}
+                {isOwner && !post.can_edit && !post.can_delete && <p className="px-3 py-2 text-ui-textMuted">Bài tập đã có học viên nộp nên không thể sửa / xóa.</p>}
               </div>
             )}
           </div>
@@ -237,32 +237,32 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
       </div>
 
       {/* Nội dung bài đăng (kèm hashtag) - "Xem thêm" mở rộng, không thu gọn lại (Slide 30) */}
-      <p className="text-sm text-slate-200 leading-relaxed mb-4 whitespace-pre-line break-words">
+      <p className="text-sm text-ui-text leading-relaxed mb-4 whitespace-pre-line break-words">
         {isLong && !expanded ? content.slice(0, PREVIEW_CHARS) + "…" : content}
         {isLong && !expanded && (
-          <button onClick={() => setExpanded(true)} className="ml-1 text-xs font-semibold text-blue-400 hover:underline">Xem thêm</button>
+          <button onClick={() => setExpanded(true)} className="ml-1 text-xs font-semibold text-ui-accent hover:underline">Xem thêm</button>
         )}
       </p>
 
       {/* Video đính kèm (góc trái / phải, video ghép nếu có) */}
       {(post.video_left_url || post.video_right_url) && (
-        <div className="mb-4 space-y-2 bg-slate-950 p-2 rounded-xl border border-slate-800">
+        <div className="mb-4 space-y-2 bg-ui-subtle p-2 rounded-xl border border-ui-divider">
           {post.video_fused_url && (
-            <div className="bg-slate-900 rounded-lg p-2 border border-slate-800">
-              <p className="text-[11px] font-semibold text-slate-300 mb-1 flex items-center gap-1"><Video className="w-3.5 h-3.5 text-emerald-400" /> Video ghép 2 góc quay</p>
+            <div className="bg-ui-card rounded-lg p-2 border border-ui-divider">
+              <p className="text-[11px] font-semibold text-ui-textSecondary mb-1 flex items-center gap-1"><Video className="w-3.5 h-3.5 text-ui-green" /> Video ghép 2 góc quay</p>
               <video src={mediaUrl(post.video_fused_url)} controls preload="metadata" className="w-full rounded-md bg-black" />
             </div>
           )}
           <div className={`grid gap-2 ${post.video_left_url && post.video_right_url ? "grid-cols-2" : "grid-cols-1"}`}>
             {post.video_left_url && (
-              <div className="bg-slate-900 rounded-lg p-2 text-center border border-slate-800">
-                <p className="text-[11px] font-semibold text-slate-300 mb-1 flex items-center justify-center gap-1"><Video className="w-3.5 h-3.5 text-blue-400" /> Góc Quay Trái</p>
+              <div className="bg-ui-card rounded-lg p-2 text-center border border-ui-divider">
+                <p className="text-[11px] font-semibold text-ui-textSecondary mb-1 flex items-center justify-center gap-1"><Video className="w-3.5 h-3.5 text-ui-accent" /> Góc Quay Trái</p>
                 <video src={mediaUrl(post.video_left_url)} poster={post.thumbnail_url ? mediaUrl(post.thumbnail_url) : undefined} controls preload="metadata" className="w-full rounded-md bg-black" />
               </div>
             )}
             {post.video_right_url && (
-              <div className="bg-slate-900 rounded-lg p-2 text-center border border-slate-800">
-                <p className="text-[11px] font-semibold text-slate-300 mb-1 flex items-center justify-center gap-1"><Video className="w-3.5 h-3.5 text-indigo-400" /> Góc Quay Phải</p>
+              <div className="bg-ui-card rounded-lg p-2 text-center border border-ui-divider">
+                <p className="text-[11px] font-semibold text-ui-textSecondary mb-1 flex items-center justify-center gap-1"><Video className="w-3.5 h-3.5 text-indigo-700" /> Góc Quay Phải</p>
                 <video src={mediaUrl(post.video_right_url)} controls preload="metadata" className="w-full rounded-md bg-black" />
               </div>
             )}
@@ -272,23 +272,23 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
 
       {/* Đính kèm bài nộp điểm số nếu có */}
       {post.submission && (
-        <div className="mb-4 bg-slate-950/70 rounded-xl border border-slate-800 p-3.5 flex items-center justify-between">
+        <div className="mb-4 bg-ui-subtle rounded-xl border border-ui-divider p-3.5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-ui-green border border-emerald-200 flex items-center justify-center">
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-slate-200">
+              <p className="text-xs font-semibold text-ui-text">
                 Kết quả bài nộp: {post.submission.score !== null && post.submission.score !== undefined ? `${post.submission.score}/100 điểm` : "Đang xử lý"}
               </p>
-              <p className="text-[11px] text-slate-400 line-clamp-1">
+              <p className="text-[11px] text-ui-textMuted line-clamp-1">
                 {post.submission.feedback_text || "Được đánh giá bằng mô hình DTW & Pose 3D"}
               </p>
             </div>
           </div>
           <Link
             href={`/submissions/${post.submission.id}`}
-            className="flex items-center gap-1.5 bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white border border-blue-500/30 text-xs px-3 py-1.5 rounded-lg transition"
+            className="flex items-center gap-1.5 bg-ui-accentSoft hover:bg-ui-accent text-ui-accent hover:text-white border border-ui-accentBorder text-xs px-3 py-1.5 rounded-lg transition"
           >
             <Play className="w-3.5 h-3.5" />
             Xem Chi Tiết
@@ -297,10 +297,10 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
       )}
 
       {/* Tương tác: Thích, Bình luận, Nộp bài / Chia sẻ */}
-      <div className="pt-3 border-t border-slate-800/80 flex items-center gap-6 text-xs text-slate-400 mb-3">
+      <div className="pt-3 border-t border-ui-divider flex items-center gap-6 text-xs text-ui-textMuted mb-3">
         <button
           onClick={handleLike}
-          className={`flex items-center gap-1.5 transition ${isLiked ? "text-rose-500 font-semibold" : "hover:text-rose-400"}`}
+          className={`flex items-center gap-1.5 transition ${isLiked ? "text-ui-red font-semibold" : "hover:text-ui-red"}`}
         >
           <Heart className={`w-4 h-4 ${isLiked ? "fill-rose-500 animate-like-pop" : ""}`} />
           <span>{likesCount} Yêu thích</span>
@@ -308,7 +308,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
 
         <button
           onClick={() => setShowComments(!showComments)}
-          className="flex items-center gap-1.5 hover:text-blue-400 transition"
+          className="flex items-center gap-1.5 hover:text-ui-accent transition"
         >
           <MessageSquare className="w-4 h-4" />
           <span>{comments.length} Bình luận</span>
@@ -317,7 +317,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
         {post.can_submit ? (
           <button
             onClick={() => requireLogin() && setModal("submit")}
-            className="flex items-center gap-1.5 ml-auto bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 px-3 py-1.5 rounded-lg font-semibold transition"
+            className="flex items-center gap-1.5 ml-auto bg-emerald-50 hover:bg-ui-green text-ui-green hover:text-white border border-emerald-200 px-3 py-1.5 rounded-lg font-semibold transition"
           >
             <UploadCloud className="w-4 h-4" />
             <span>Nộp bài</span>
@@ -325,7 +325,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
         ) : (
           <button
             onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/posts/${post.id}`)}
-            className="flex items-center gap-1.5 hover:text-slate-200 transition ml-auto"
+            className="flex items-center gap-1.5 hover:text-ui-text transition ml-auto"
             title="Sao chép liên kết bài viết"
           >
             <Share2 className="w-4 h-4" />
@@ -335,39 +335,39 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
       </div>
 
       {error && (
-        <div className="mb-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">{error}</div>
+        <div className="mb-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-ui-red text-xs">{error}</div>
       )}
 
       {/* Khu vực Bình luận (Bao gồm comment của AI Auto-Bot - Slide 8 & 42) */}
       {showComments && (
-        <div className="mt-3 pt-3 border-t border-slate-800/60 space-y-2.5">
+        <div className="mt-3 pt-3 border-t border-ui-divider space-y-2.5">
           {comments.map((cmt) => (
             <div
               key={cmt.id}
               className={`p-3 rounded-xl text-xs ${
                 cmt.is_bot_evaluation
-                  ? "bg-blue-950/40 border border-blue-500/30 text-blue-200"
-                  : "bg-slate-950/60 border border-slate-800/80 text-slate-300"
+                  ? "bg-ui-accentSoft border border-ui-accentBorder text-ui-accent"
+                  : "bg-ui-subtle border border-ui-divider text-ui-textSecondary"
               }`}
             >
               <div className="flex items-center gap-2 mb-1">
                 {cmt.is_bot_evaluation ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] bg-blue-500/20 text-blue-400 font-bold px-2 py-0.5 rounded-full border border-blue-400/30">
+                  <span className="inline-flex items-center gap-1 text-[10px] bg-ui-accentSoft text-ui-accent font-bold px-2 py-0.5 rounded-full border border-ui-accentBorder">
                     <Bot className="w-3 h-3" />
                     AI Auto-Scorer
                   </span>
                 ) : (
-                  <span className="font-semibold text-slate-200">
+                  <span className="font-semibold text-ui-text">
                     {cmt.user?.username || `User #${cmt.user_id}`}
                   </span>
                 )}
-                <span className="text-[10px] text-slate-500">{formatDate(cmt.created_at)}</span>
+                <span className="text-[10px] text-ui-textMuted">{formatDate(cmt.created_at)}</span>
               </div>
               <p className="whitespace-pre-line leading-relaxed break-words">{emojify(cmt.content)}</p>
               {cmt.detail_mistakes && (
                 <button
                   onClick={() => setDetailHtml(cmt.detail_mistakes || null)}
-                  className="mt-2 inline-flex items-center gap-1.5 bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 px-2.5 py-1 rounded-lg font-semibold transition"
+                  className="mt-2 inline-flex items-center gap-1.5 bg-ui-accentSoft hover:bg-ui-accent text-ui-accent hover:text-white border border-ui-accentBorder px-2.5 py-1 rounded-lg font-semibold transition"
                 >
                   <FileText className="w-3.5 h-3.5" /> Xem chi tiết lỗi
                 </button>
@@ -376,13 +376,13 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
                 <>
                   <button
                     onClick={toggleSkeleton3D}
-                    className="mt-2 ml-2 inline-flex items-center gap-1.5 bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 px-2.5 py-1 rounded-lg font-semibold transition"
+                    className="mt-2 ml-2 inline-flex items-center gap-1.5 bg-ui-accentSoft hover:bg-ui-accent text-ui-accent hover:text-white border border-ui-accentBorder px-2.5 py-1 rounded-lg font-semibold transition"
                   >
                     <Axis3d className="w-3.5 h-3.5" /> {skeletonUrl ? "Ẩn 3D" : "Xem 3D"}
                   </button>
                   <button
                     onClick={downloadResultZip}
-                    className="mt-2 ml-2 inline-flex items-center gap-1.5 bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 px-2.5 py-1 rounded-lg font-semibold transition"
+                    className="mt-2 ml-2 inline-flex items-center gap-1.5 bg-ui-accentSoft hover:bg-ui-accent text-ui-accent hover:text-white border border-ui-accentBorder px-2.5 py-1 rounded-lg font-semibold transition"
                   >
                     <Download className="w-3.5 h-3.5" /> Tải kết quả (.zip)
                   </button>
@@ -400,12 +400,12 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 placeholder="Viết bình luận hoặc trao đổi kỹ thuật... (gõ :) để chèn emoticon)"
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                className="flex-1 bg-ui-subtle border border-ui-divider rounded-xl px-3.5 py-2 text-xs text-ui-text placeholder:text-ui-textMuted focus:outline-none focus:border-ui-accentHover"
               />
               <button
                 type="submit"
                 disabled={isSendingComment || !newComment.trim()}
-                className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-3.5 py-2 rounded-xl transition flex items-center justify-center shadow-md shadow-blue-500/20"
+                className="bg-ui-accent hover:bg-ui-accentHover disabled:opacity-50 text-white px-3.5 py-2 rounded-xl transition flex items-center justify-center shadow-md shadow-ui-accent/10"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>

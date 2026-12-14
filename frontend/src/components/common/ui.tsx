@@ -13,7 +13,7 @@ export function Avatar({ src, name, size = 40, href }: { src?: string | null; na
     <img src={mediaUrl(src)} alt={name || "avatar"} className="rounded-full object-cover" style={{ width: size, height: size }} />
   ) : (
     <div
-      className="flex items-center justify-center rounded-full bg-ui-blue font-semibold text-white"
+      className="flex items-center justify-center rounded-full bg-ui-accent font-semibold text-white"
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {initial}
@@ -23,7 +23,7 @@ export function Avatar({ src, name, size = 40, href }: { src?: string | null; na
 }
 
 export function Spinner({ className = "" }: { className?: string }) {
-  return <Loader2 className={`h-5 w-5 animate-spin text-ui-blue ${className}`} />;
+  return <Loader2 className={`h-5 w-5 animate-spin text-ui-accent ${className}`} />;
 }
 
 export function LoadingCard() {
@@ -66,7 +66,7 @@ export function Modal({ open, onClose, title, children, wide = false }: {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm p-0 animate-fade-in sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ui-overlay backdrop-blur-sm p-0 animate-fade-in sm:items-center sm:p-4" onClick={onClose}>
       <div
         className={`card max-h-[92vh] w-full overflow-y-auto shadow-pop animate-slide-up sm:animate-fade-in ${wide ? "max-w-3xl" : "max-w-lg"}`}
         onClick={(e) => e.stopPropagation()}
@@ -119,13 +119,13 @@ export function timeAgo(iso?: string | null): string {
 
 export function RoleBadge({ label }: { label?: string }) {
   if (!label) return null;
-  const style = label === "GV" ? "bg-ui-orange/20 text-[#8a5a00]" : label === "BOT" ? "bg-ui-blueLight text-ui-blue" : "bg-ui-divider text-ui-textSecondary";
+  const style = label === "GV" ? "bg-ui-orange/20 text-[#8a5a00]" : label === "BOT" ? "bg-ui-accentSoft text-ui-accent" : "bg-ui-divider text-ui-textSecondary";
   return <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${style}`}>{label === "GV" ? "Giáo viên" : label === "HV" ? "Học viên" : label}</span>;
 }
 
 /** Báo cáo HTML chi tiết lỗi do server sinh, hiển thị trong iframe sandbox (không chạy script). */
 export function ReportFrame({ html, url }: { html?: string | null; url?: string | null }) {
-  if (html) return <iframe title="Chi tiết lỗi" sandbox="allow-same-origin" srcDoc={html} className="h-[70vh] w-full rounded-xl border border-slate-800 bg-white" />;
-  if (url) return <iframe title="Chi tiết lỗi" sandbox="allow-same-origin" src={mediaUrl(url)} className="h-[70vh] w-full rounded-xl border border-slate-800 bg-white" />;
+  if (html) return <iframe title="Chi tiết lỗi" sandbox="allow-same-origin" srcDoc={html} className="h-[70vh] w-full rounded-xl border border-ui-divider bg-white" />;
+  if (url) return <iframe title="Chi tiết lỗi" sandbox="allow-same-origin" src={mediaUrl(url)} className="h-[70vh] w-full rounded-xl border border-ui-divider bg-white" />;
   return null;
 }

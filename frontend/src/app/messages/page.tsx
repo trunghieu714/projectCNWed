@@ -89,7 +89,7 @@ function MessagesInner() {
         {convs.length === 0 && <p className="p-2 text-sm text-ui-textSecondary">Chưa có cuộc trò chuyện. Vào trang cá nhân của ai đó và bấm “Nhắn tin”.</p>}
         {convs.map((c) => (
           <button key={c.id} onClick={() => router.push(`/messages?partner=${c.partner.id}`)}
-            className={`flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-ui-hover ${c.partner.id === partnerId ? "bg-ui-blueLight" : ""}`}>
+            className={`flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-ui-hover ${c.partner.id === partnerId ? "bg-ui-accentSoft" : ""}`}>
             <Avatar src={c.partner.avatar} name={c.partner.name} size={48} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{c.partner.name}</div>
@@ -97,7 +97,7 @@ function MessagesInner() {
                 {c.lastmessage.sender_id === session?.user_id ? "Bạn: " : ""}{emojify(c.lastmessage.message)} · {timeAgo(c.lastmessage.created)}
               </div>
             </div>
-            {c.unread_count > 0 && <span className="h-3 w-3 rounded-full bg-ui-blue" />}
+            {c.unread_count > 0 && <span className="h-3 w-3 rounded-full bg-ui-accent" />}
           </button>
         ))}
       </aside>
@@ -120,7 +120,7 @@ function MessagesInner() {
                 return (
                   <div key={m.id} className={`group flex items-end gap-2 ${mine ? "justify-end" : ""}`}>
                     {mine && <button onClick={() => removeMessage(m.id)} className="hidden text-ui-textMuted group-hover:block" title="Xóa tin nhắn"><Trash2 className="h-4 w-4" /></button>}
-                    <div title={timeAgo(m.created)} className={`max-w-[70%] whitespace-pre-line break-words rounded-2xl px-3 py-2 ${mine ? "bg-ui-blue text-white" : "bg-ui-divider"}`}>{emojify(m.message)}</div>
+                    <div title={timeAgo(m.created)} className={`max-w-[70%] whitespace-pre-line break-words rounded-2xl px-3 py-2 ${mine ? "bg-ui-accent text-white" : "bg-ui-divider"}`}>{emojify(m.message)}</div>
                   </div>
                 );
               })}
@@ -132,7 +132,7 @@ function MessagesInner() {
             ) : (
               <form onSubmit={send} className="flex items-center gap-2 p-3">
                 <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Aa  (gõ :) <3 để chèn emoticon)" className="h-10 flex-1 rounded-full bg-ui-bg px-4 outline-none" />
-                <button disabled={!text.trim()} className="text-ui-blue disabled:opacity-40" aria-label="Gửi"><Send className="h-6 w-6" /></button>
+                <button disabled={!text.trim()} className="text-ui-accent disabled:opacity-40" aria-label="Gửi"><Send className="h-6 w-6" /></button>
               </form>
             )}
           </>

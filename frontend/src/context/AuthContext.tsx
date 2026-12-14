@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { User, TokenResponse, LoginCredentials, RegisterCredentials } from "../types/auth";
 import { authService } from "../services/apiClient";
-import { call } from "../services/api";
+import { call, SESSION_EXPIRED_EVENT } from "../services/api";
 
 interface AuthContextType {
   user: User | null;
@@ -16,6 +16,9 @@ interface AuthContextType {
   isStudent: boolean;
   userRole: string;
   isLoading: boolean;
+  authPrompt: { message?: string } | null;
+  openAuth: (message?: string) => void;
+  closeAuth: () => void;
   login: (credentials: LoginCredentials) => Promise<User>;
   register: (credentials: RegisterCredentials) => Promise<User>;
   logout: () => void;
@@ -28,6 +31,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null>(null);
   const [tokenData, setTokenData] = useState<TokenResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authPrompt, setAuthPrompt] = useState<{ message?: string } | null>(null);
+  const openAuth = useCallback((message?: string) => setAuthPrompt({ message }), []);
+  const closeAuth = useCallback(() => setAuthPrompt(null), []);
+
+  useEffect(() => {
+    const onSessionExpired = (event: Event) => {
+      setUser(null);
+      setTokenData(null);
+      openAuth((event as CustomEvent<string>).detail);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, [openAuth]);
 
   // Khởi tạo trạng thái ngay lập tức từ localStorage khi Client mount
   const loadUserFromStorage = useCallback(async () => {
@@ -176,6 +192,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         isStudent,
         userRole: rawRole,
         isLoading,
+        authPrompt,
+        openAuth,
+        closeAuth,
         login,
         register,
         logout,

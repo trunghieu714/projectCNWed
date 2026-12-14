@@ -8,6 +8,7 @@ import { MESSAGES } from "../lib/validation";
 const V1 = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 export const BACKEND_BASE = V1.replace(/\/api\/v1\/?$/, "");
 export const SPEC_BASE = `${BACKEND_BASE}/api`;
+export const SESSION_EXPIRED_EVENT = "motionai:session-expired";
 
 export class ApiError extends Error {
   code: string;
@@ -59,12 +60,9 @@ export async function call<T = any>(name: string, params: Params = {}, opts: { a
     if (err instanceof ApiError) throw err;
     const body = err?.response?.data;
     if (body && typeof body.code === "string") {
-      if (body.code === "9998" || (err.response.status === 401 && token)) {
-        // Token sai / hết hạn / đăng nhập ở máy khác -> về màn hình đăng nhập
+      if (token && token === getToken() && (body.code === "9998" || err.response.status === 401)) {
         clearSession();
-        if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
-          window.location.href = `/login?reason=${encodeURIComponent(body.message || "")}`;
-        }
+        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: body.message }));
       }
       throw new ApiError(body.code, body.message, body.data);
     }
