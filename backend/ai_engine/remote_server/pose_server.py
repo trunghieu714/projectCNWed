@@ -82,7 +82,12 @@ def gvhmr_extract(video_path: str, client=None, progress: Callable[[str], None] 
         with open(video_path, "rb") as f:
             up = _gvhmr_check(client.post("/api/v1/video/upload", headers=headers,
                                           files={"video": (os.path.basename(video_path), f, "video/mp4")}), "upload")
-        body = {"video_id": up["video_id"], "static_cam": GVHMR_STATIC_CAM, "use_dpvo": False}
+        body = {
+            "video_id": up["video_id"],
+            "static_cam": GVHMR_STATIC_CAM,
+            "use_dpvo": False,
+            "render_video": False,
+        }
         while True:  # 503 = checkpoint vẫn đang được nạp vào GPU
             r = client.post("/api/v1/jobs", headers=headers, json=body)
             if r.status_code != 503 or time.time() > deadline:

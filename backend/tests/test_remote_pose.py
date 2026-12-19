@@ -34,6 +34,7 @@ def fake_gvhmr_app(result_path, fail=False):
     def jobs(body: dict):
         state["jobs_calls"] += 1
         assert body["video_id"] == "vid-1" and body["static_cam"] is True
+        assert body["render_video"] is False
         if state["jobs_calls"] == 1:
             from fastapi import HTTPException
             raise HTTPException(503, "Model chưa được tải xong")
