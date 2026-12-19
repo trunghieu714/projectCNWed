@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Dumbbell, Search, Filter, Plus, Shield, Flame, Sparkles, Award } from "lucide-react";
 import { Exercise } from "../../types/exercise";
 import { exerciseService } from "../../services/apiClient";
-import { ExerciseCard } from "../../components/exercise/ExerciseCard";
+import { ExerciseCard, ExerciseDeleteToggle } from "../../components/exercise/ExerciseCard";
 import { VideoUploadModal } from "../../components/exercise/VideoUploadModal";
 import { CreateExerciseModal } from "../../components/exercise/CreateExerciseModal";
 import { useAuth } from "../../hooks/useAuth";
@@ -77,6 +77,7 @@ export default function ExercisesPage() {
       </div>
 
       {/* Filter and Search Bar */}
+      {isCoach && <ExerciseDeleteToggle />}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Category Tabs */}
         <div className="flex flex-wrap items-center gap-2 bg-ui-card p-1.5 rounded-2xl border border-ui-divider w-full md:w-auto">

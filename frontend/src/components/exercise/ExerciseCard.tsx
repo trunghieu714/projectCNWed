@@ -1,18 +1,74 @@
 "use client";
 
-import React from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Play, UploadCloud, Shield, Sparkles, Flame, Settings } from "lucide-react";
+import { Play, UploadCloud, Shield, Sparkles, Flame, Settings, Trash2 } from "lucide-react";
+import { isAxiosError } from "axios";
 import { Exercise } from "../../types/exercise";
 import { useAuth } from "../../hooks/useAuth";
+import { exerciseService } from "../../services/apiClient";
+
+const deleteButtonPreference = "motionai-hide-exercise-delete";
+
+function subscribe(listener: () => void) {
+  window.addEventListener(deleteButtonPreference, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(deleteButtonPreference, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function isDeleteHidden() {
+  return localStorage.getItem(deleteButtonPreference) === "true";
+}
+
+function useDeleteHidden() {
+  return useSyncExternalStore(subscribe, isDeleteHidden, () => false);
+}
+
+export function ExerciseDeleteToggle() {
+  const hidden = useDeleteHidden();
+  return (
+    <label className="inline-flex items-center gap-2 text-sm text-ui-textSecondary">
+      <input type="checkbox" checked={hidden} onChange={(event) => {
+        localStorage.setItem(deleteButtonPreference, String(event.target.checked));
+        window.dispatchEvent(new Event(deleteButtonPreference));
+      }} />
+      Ẩn nút xóa bài tập khi demo
+    </label>
+  );
+}
 
 interface ExerciseCardProps {
   exercise: Exercise;
   onOpenUpload?: (exercise: Exercise) => void;
+  onDeleted?: (id: number) => void;
 }
 
-export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onOpenUpload }) => {
-  const { isCoach } = useAuth();
+export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onOpenUpload, onDeleted }) => {
+  const { isCoach, isAdmin, session } = useAuth();
+  const hideDelete = useDeleteHidden();
+  const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const canDelete = isAdmin || (isCoach && session?.user_id === exercise.created_by);
+
+  async function deleteExercise() {
+    if (!window.confirm(`Xóa bài mẫu “${exercise.title}” và bài đăng đi kèm?`)) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await exerciseService.deleteExercise(exercise.id);
+      setDeleted(true);
+      onDeleted?.(exercise.id);
+    } catch (error) {
+      const detail = isAxiosError(error) ? error.response?.data?.detail : undefined;
+      setDeleteError(typeof detail === "string" ? detail : "Không xóa được bài tập. Vui lòng thử lại.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const getCategoryBadge = (category: string) => {
     switch (category) {
@@ -40,6 +96,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onOpenUplo
   const badge = getCategoryBadge(exercise.category);
   const BadgeIcon = badge.icon;
 
+  if (deleted) return null;
   return (
     <div className="card group flex flex-col justify-between p-5 transition hover:border-ui-accentBorder">
       <div>
@@ -88,6 +145,14 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onOpenUplo
           </button>
         )}
       </div>
+      {canDelete && !hideDelete && (
+        <button type="button" onClick={deleteExercise} disabled={deleting}
+          className="mt-3 inline-flex items-center gap-2 self-start rounded-lg px-2 py-2 text-sm font-semibold text-ui-red hover:bg-ui-hover disabled:opacity-60">
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          {deleting ? "Đang xóa…" : "Xóa bài mẫu"}
+        </button>
+      )}
+      {deleteError && <p role="alert" className="mt-2 text-sm text-ui-red">{deleteError}</p>}
     </div>
   );
 };

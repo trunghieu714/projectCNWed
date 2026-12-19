@@ -81,6 +81,10 @@ export const authService = {
 
 // 2. Exercise Services
 export const exerciseService = {
+  async deleteExercise(exerciseId: number): Promise<void> {
+    await apiClient.delete(`/exercises/${exerciseId}`);
+  },
+
   async getExercises(category?: string): Promise<Exercise[]> {
     const params = category && category !== "all" ? { category } : {};
     const response = await apiClient.get<Exercise[]>("/exercises/", { params });

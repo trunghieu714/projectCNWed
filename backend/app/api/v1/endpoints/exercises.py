@@ -1,17 +1,37 @@
 import os
 import shutil
 from typing import List, Optional
-from fastapi import APIRouter, BackgroundTasks, Depends, UploadFile, File, Form, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, UploadFile, File, Form, HTTPException, Response, status
 from sqlalchemy.orm import Session
 from ....core.database import get_db
 from ....core.config import settings
 from ....services.video_service import save_video_upload
-from ....models.entities import User
+from ....models.entities import User, UserRole, Exercise, SocialPost, Submission
 from ....schemas.exercise import ExerciseResponse
 from ....repositories.exercise_repository import ExerciseRepository
 from ...deps import get_current_coach, validate_video_file
 
 router = APIRouter()
+
+@router.delete("/{exercise_id}", status_code=204)
+def delete_exercise(exercise_id: int, db: Session = Depends(get_db),
+                    user: User = Depends(get_current_coach)):
+    exercise = db.query(Exercise).filter_by(id=exercise_id).with_for_update().first()
+    if exercise is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài tập.")
+    if user.role != UserRole.ADMIN and exercise.created_by != user.id:
+        raise HTTPException(status_code=403, detail="Chỉ HLV tạo bài hoặc quản trị viên mới được xóa.")
+    if db.query(Submission.id).filter_by(exercise_id=exercise_id).first() is not None:
+        raise HTTPException(status_code=409, detail="Bài tập đã có bài nộp. Hãy giữ lại để bảo toàn điểm và lịch sử.")
+
+    post = db.get(SocialPost, exercise.post_id) if exercise.post_id else None
+    if post and post.exercise_id in (None, exercise_id) and post.submission_id is None:
+        exercise.post_id = None
+        db.flush()
+        db.delete(post)
+    db.delete(exercise)
+    db.commit()
+    return Response(status_code=204)
 
 @router.get("/", response_model=List[ExerciseResponse])
 def get_exercises(
