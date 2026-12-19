@@ -133,6 +133,10 @@ Mở [localhost:3000](http://localhost:3000). Nếu dùng macOS/Linux, có thể
 
 Pipeline mặc định căn chỉnh chuỗi chuyển động bằng DTW và tính sai lệch khớp bằng PA-MPJPE. Có thể nộp hai góc quay để chấm theo từng góc. Hợp nhất hai góc thành pose 3D cần dữ liệu hiệu chỉnh camera và bộ ước lượng tương thích.
 
+### Chấm nhanh khi demo trên máy
+
+Đặt `AI_FAST_DEMO=true` và `YOLO_POSE_WEIGHTS=yolo11n-pose.pt` trong `.env` ở gốc. Cần có tệp trọng số tương ứng trong `backend/`. Khi hàng đợi trống, chạy `docker compose up -d --no-deps backend celery_worker`. Chế độ này dùng YOLO 2D tại máy, lấy khoảng 5 khung hình mỗi giây ở kích thước suy luận 416, bỏ qua Colab và mock. Báo cáo ghi nguồn `(demo 2D)`. Chuyển động rất nhanh có thể bị bỏ sót. Để trở về cấu hình AI ban đầu, đặt `AI_FAST_DEMO=false` rồi chạy lại lệnh trên.
+
 ### Chạy GVHMR từ Colab
 
 1. Mở [notebook MotionAI Colab GPU Server](colab/MotionAI_Colab_GPU_Server.ipynb) và chọn runtime GPU. Làm theo các bước trong notebook.
@@ -140,12 +144,13 @@ Pipeline mặc định căn chỉnh chuỗi chuyển động bằng DTW và tín
 3. Dùng URL tunnel và khóa mà notebook in ra. Với Docker, nhập vào `.env` ở thư mục gốc. Nếu chạy trực tiếp, cấu hình trong `backend/.env` và cập nhật hoặc bỏ giá trị `AI_ESTIMATOR_TYPE=mock` trong terminal nếu đã đặt.
 
 ```dotenv
-AI_ESTIMATOR_TYPE=remote,precomputed,yolo,mock
+AI_FAST_DEMO=false
+AI_ESTIMATOR_TYPE=remote
 AI_REMOTE_URL=https://duong-dan-tunnel-cua-ban
 AI_REMOTE_API_KEY=khoa-duoc-notebook-in-ra
 ```
 
-4. Với Docker, chạy `docker compose up -d backend celery_worker` để áp dụng biến mới cho cả API và worker. Với backend trực tiếp, chạy lại Uvicorn. Nộp một video mới rồi đối chiếu **Nguồn pose** trong báo cáo. Nếu thay thứ tự fallback, chỉ đặt `AI_ESTIMATOR_TYPE=remote` khi muốn việc thử GVHMR báo lỗi rõ ràng nếu server GPU gặp sự cố.
+4. Với Docker, chạy `docker compose up -d backend celery_worker` để áp dụng biến mới cho cả API và worker. Với backend trực tiếp, chạy lại Uvicorn. Nộp một video mới rồi đối chiếu **Nguồn pose** trong báo cáo. Chế độ `remote` báo lỗi nếu GVHMR gặp sự cố. Báo cáo chấm 3D GVHMR ghi nguồn `remote:gvhmr…` cho cả HLV và học viên.
 5. Khi notebook tạo tunnel hoặc khóa mới, cập nhật lại hai biến `AI_REMOTE_*`. Giữ bí mật khóa API và các tệp cấu hình thật. Các tệp `.env` cục bộ đã được Git bỏ qua.
 
 ### Vị trí cấu hình

@@ -15,6 +15,7 @@ _TMP = Path(tempfile.mkdtemp(prefix="skill_test_"))
 # TEST_DATABASE_URL=postgresql://... để chạy toàn bộ test trên PostgreSQL (giống môi trường Docker)
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{(_TMP / 'test.db').as_posix()}"
 os.environ["AI_ESTIMATOR_TYPE"] = "precomputed,mock"
+os.environ["AI_FAST_DEMO"] = "false"
 os.environ["AI_SCORER_TYPE"] = "pa_mpjpe_dtw"
 os.environ["FIREBASE_CREDENTIALS"] = ""
 os.environ["CELERY_BROKER_URL"] = "redis://127.0.0.1:1/0"  # không có Redis -> chấm đồng bộ

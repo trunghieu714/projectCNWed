@@ -1,6 +1,7 @@
 import json
 import os
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 from .celery_app import celery_app
 from ..core.config import settings
@@ -68,19 +69,30 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
         coach_right = resolve_storage_path(exercise.coach_video_right_url) if exercise and exercise.coach_video_right_url else None
         student_left = resolve_storage_path(sub.student_video_url)
         student_right = resolve_storage_path(sub.student_video_right_url) if sub.student_video_right_url else None
-        create_pose_previews(submission_id, [path for path in (student_left, student_right) if path])
+        preview_paths = [path for path in (student_left, student_right) if path]
 
         pipeline = AIEngineFactory.create_pipeline_from_settings(settings)
         output_dir = os.path.join(settings.OUTPUT_DIR, f"sub_{submission_id}")
         os.makedirs(output_dir, exist_ok=True)
 
         title = f"Kết quả chấm điểm: {exercise.title}" if exercise else "Kết quả chấm điểm động tác"
-        result = pipeline.run_multi_view_assessment(
-            coach_videos={"left": coach_left, "right": coach_right},
-            student_videos={"left": student_left, "right": student_right},
-            output_dir=output_dir,
-            title=title,
-        )
+        def assess():
+            return pipeline.run_multi_view_assessment(
+                coach_videos={"left": coach_left, "right": coach_right},
+                student_videos={"left": student_left, "right": student_right},
+                output_dir=output_dir,
+                title=title,
+            )
+
+        if "RemotePose" in pipeline.estimator.model_name.split("+"):
+            # Render the local preview while Colab processes the video.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                preview = pool.submit(create_pose_previews, submission_id, preview_paths)
+                result = assess()
+                preview.result()
+        else:
+            create_pose_previews(submission_id, preview_paths)
+            result = assess()
 
         score = result["score"]
         feedback = result["summary"]
@@ -94,6 +106,7 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
             "score": score,
             "metric": result.get("metric"),
             "pose_source": result.get("pose_source"),
+            "is_simulated": result["is_simulated"],
             # warping path theo chỉ số frame video (dùng cho trình phát đồng bộ HLV - HV)
             "warping_path": (result.get("video_warping_path") or result.get("warping_path", []))[:3000],
             "errors": [{k: e.get(k) for k in ("coach_frame", "student_frame", "error_percent", "max_angle_error", "worst_joints", "status")}
@@ -101,7 +114,7 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
             "sides": {
                 side: {k: v for k, v in r.items() if k in (
                     "final_score", "mean_error", "mean_pa_mpjpe", "unit", "segments", "top_joints",
-                    "joint_mean_errors", "per_frame_error", "pose_source", "feedback_summary")}
+                    "joint_mean_errors", "per_frame_error", "coach_pose_source", "pose_source", "feedback_summary")}
                 for side, r in result.get("sides", {}).items()
             },
         }
@@ -122,7 +135,7 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
             comment.detail_mistakes = result.get("report_html")
             db.commit()
 
-        notifier.notify(sub.student_id, "score", "Đã có kết quả chấm điểm",
+        notifier.notify(sub.student_id, "score", "Điểm mô phỏng" if result["is_simulated"] else "Đã có kết quả chấm điểm",
                         f"Bài nộp của bạn đạt {score:.1f}/100 điểm.", object_id=post.id if post else submission_id)
 
         return {"status": "SUCCESS", "submission_id": submission_id, "score": score}

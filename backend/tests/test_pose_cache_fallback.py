@@ -39,3 +39,16 @@ def test_mock_fallback_is_not_cached(tmp_path):
 
     third = pipe.extract(str(video), use_cache=True)   # pose thật thì được cache
     assert third["source"].endswith("(cache)") and remote.calls == 2
+
+def test_retry_remote_after_cached_yolo(tmp_path):
+    video = tmp_path / "coach.mp4"
+    video.write_bytes(b"fixture")
+    remote = FlakyRemote()
+    remote.up = True
+    cache = PoseCache(str(tmp_path / "cache"))
+    pipe = SkillAssessmentPipeline(estimator=ChainedPoseEstimator([remote, MockPoseEstimator()]),
+                                   pose_cache=cache)
+    cache.save(str(video), pipe.estimator.model_name,
+               build_pose_result(np.ones((20, 17, 3)), fps=10, source="yolo:test", dims=2))
+    assert pipe.extract(str(video), use_cache=True)["source"].startswith("remote:gvhmr")
+    assert remote.calls == 1

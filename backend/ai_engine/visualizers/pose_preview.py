@@ -57,7 +57,7 @@ def _project_3d(points, visibility, width, height):
     return np.rint(np.column_stack((width / 2 + rotated * scale, height / 2 + y * scale))).astype(int)
 
 
-def _render_frames(source, output, model):
+def _render_frames(source, output, model, max_fps=30):
     import mediapipe as mp
 
     capture = cv2.VideoCapture(source)
@@ -71,7 +71,7 @@ def _render_frames(source, output, model):
         source_fps = capture.get(cv2.CAP_PROP_FPS)
         if not math.isfinite(source_fps) or source_fps <= 0:
             source_fps = 30.0
-        step = max(1, math.ceil(source_fps / 30))
+        step = max(1, math.ceil(source_fps / max_fps))
         output_fps = source_fps / step
         scale = min(480 / source_width, 720 / source_height)
         width = max(120, round(source_width * scale / 2) * 2)
@@ -129,13 +129,13 @@ def _render_frames(source, output, model):
             writer.release()
 
 
-def render_pose_preview(source: str, output: Path, model: Path, ffmpeg: str) -> None:
+def render_pose_preview(source: str, output: Path, model: Path, ffmpeg: str, *, max_fps: int = 30) -> None:
     """Publish a playable H.264 file only after all frames have been encoded."""
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as directory:
         raw = Path(directory) / "frames.mp4"
         encoded = Path(directory) / "preview.mp4"
-        duration = _render_frames(source, raw, model)
+        duration = _render_frames(source, raw, model, max_fps)
         subprocess.run(
             [ffmpeg, "-nostdin", "-v", "error", "-i", str(raw), "-i", source,
              "-map", "0:v:0", "-map", "1:a:0?", "-t", str(duration),

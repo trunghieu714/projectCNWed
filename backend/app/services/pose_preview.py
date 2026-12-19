@@ -33,6 +33,6 @@ def create_pose_previews(submission_id: int, video_paths: list[str]) -> None:
                 from imageio_ffmpeg import get_ffmpeg_exe
 
                 ffmpeg = get_ffmpeg_exe()
-            render_pose_preview(video_path, output, model, ffmpeg)
+            render_pose_preview(video_path, output, model, ffmpeg, max_fps=10 if settings.AI_FAST_DEMO else 30)
         except Exception:
             logger.exception("Không tạo được video phân tích cho bài %s, video %s", submission_id, angle)

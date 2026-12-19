@@ -1,3 +1,4 @@
+import filecmp
 import logging
 import os
 from typing import Any, Dict, Optional
@@ -46,13 +47,22 @@ class SkillAssessmentPipeline:
         Pose giả lập (mock - khi server AI từ xa lỗi) không được cache, để lần chấm sau khi Colab chạy lại
         vẫn trích xuất pose thật thay vì dùng mãi pose giả.
         """
+        def cacheable(data):
+            source = str(data.get("source", ""))
+            # A 2D fallback must not prevent retrying the preferred 3D model.
+            order = self.estimator.model_name.split("+")
+            prefer_3d = "RemotePose" in order and (
+                "YOLOPose" not in order or order.index("RemotePose") < order.index("YOLOPose")
+            )
+            return not source.startswith("mock") and not (prefer_3d and source.startswith("yolo:"))
+
         if use_cache and self.pose_cache:
             cached = self.pose_cache.load(video_path, self.estimator.model_name)
-            if cached is not None and not str(cached.get("source", "")).startswith("mock"):
+            if cached is not None and cacheable(cached):
                 return cached
         pose = self.estimator.extract_poses(video_path)
         if use_cache and self.pose_cache and pose.get("joints_3d") is not None \
-                and not str(pose.get("source", "")).startswith("mock"):
+                and cacheable(pose):
             try:
                 self.pose_cache.save(video_path, self.estimator.model_name, pose)
             except Exception as e:
@@ -125,9 +135,20 @@ class SkillAssessmentPipeline:
         if not coach_any or not student_sides:
             raise ValueError("Thiếu video HLV hoặc video HV để chấm điểm")
 
-        student_poses = {s: self.extract(student_videos[s]) for s in student_sides}
         coach_paths = {s: coach_videos.get(s) or coach_any for s in student_sides}
         coach_poses = {s: self.extract(coach_paths[s], use_cache=True) for s in student_sides}
+
+        # Khi nộp lại chính video mẫu, chỉ cần nhận diện một lần.
+        student_poses = {}
+        for s in student_sides:
+            reuse = getattr(self.estimator, "fast_demo", False) or str(
+                coach_poses[s].get("source", "")
+            ).startswith("remote:gvhmr")
+            if reuse and filecmp.cmp(
+                    coach_paths[s], student_videos[s], shallow=False):
+                student_poses[s] = coach_poses[s]
+            else:
+                student_poses[s] = self.extract(student_videos[s])
 
         sides: Dict[str, Dict[str, Any]] = {}
         compared: Dict[str, tuple] = {}   # góc quay -> (pose HLV, pose HV) đã đem so, cho trình xem 3D
@@ -148,6 +169,15 @@ class SkillAssessmentPipeline:
                 sides[s] = res
                 compared[s] = (coach_poses[s], student_poses[s])
 
+        # Một góc hoặc video mẫu dùng mock cũng làm điểm tổng hợp thành điểm mô phỏng.
+        simulated = False
+        has_2d = False
+        for side, (coach, student) in compared.items():
+            sides[side]["coach_pose_source"] = coach.get("source", self.estimator.model_name)
+            for pose in (coach, student):
+                simulated |= str(pose.get("source", self.estimator.model_name)).lower().startswith("mock")
+                has_2d |= pose.get("dims") == 2
+
         final_score = round(float(np.mean([r["final_score"] for r in sides.values()])), 1)
         primary_side = next(iter(sides))
         primary = sides[primary_side]
@@ -167,7 +197,13 @@ class SkillAssessmentPipeline:
         else:
             summary = primary["feedback_summary"]
 
+        if simulated:
+            summary = "Điểm mô phỏng để thử hệ thống. Không dùng để đánh giá học viên. " + summary
+        elif has_2d:
+            summary = "Kết quả có sử dụng tư thế 2D. " + summary
+
         result = {
+            "is_simulated": simulated,
             "score": final_score,
             "summary": summary,
             "metric": primary.get("metric", "DTW"),

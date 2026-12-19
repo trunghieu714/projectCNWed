@@ -71,7 +71,10 @@ class AIEngineFactory:
             "yolo_weights": getattr(settings, "YOLO_POSE_WEIGHTS", "yolo26x-pose.pt"),
             "search_dirs": [getattr(settings, "POSE_CACHE_DIR", "storage/pose_cache")],
         }
-        estimator = AIEngineFactory.create_estimator(getattr(settings, "AI_ESTIMATOR_TYPE", "mock"), config)
+        if getattr(settings, "AI_FAST_DEMO", False):
+            estimator = YoloPoseEstimator(weights=config["yolo_weights"], sample_fps=5, config={"fast_demo": True})
+        else:
+            estimator = AIEngineFactory.create_estimator(getattr(settings, "AI_ESTIMATOR_TYPE", "mock"), config)
         scorer = AIEngineFactory.create_scorer(
             getattr(settings, "AI_SCORER_TYPE", "pa_mpjpe_dtw"),
             window_ratio=getattr(settings, "DTW_WINDOW_RATIO", 0.1),

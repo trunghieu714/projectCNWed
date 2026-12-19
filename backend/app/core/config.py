@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     FFMPEG_BINARY: str = "ffmpeg"
 
     # AI Pipeline
+    AI_FAST_DEMO: bool = False
     # mock | precomputed | yolo | remote | tcpformer  (có thể ghép fallback: "precomputed,yolo,mock")
     AI_ESTIMATOR_TYPE: str = "precomputed,mock"
     # pa_mpjpe_dtw (chuẩn code mẫu của GV) | dtw (góc khớp)
