@@ -8,9 +8,10 @@ interface CreateExerciseModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  courseId?: number;
 }
 
-export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({ isOpen, onClose, onSuccess }) => {
+export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({ isOpen, onClose, onSuccess, courseId }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("military");
@@ -37,6 +38,7 @@ export const CreateExerciseModal: React.FC<CreateExerciseModalProps> = ({ isOpen
       formData.append("category", category);
       formData.append("description", description);
       formData.append("file", videoFile);
+      if (courseId) formData.append("course_id", String(courseId));
 
       await exerciseService.createExercise(formData);
       onSuccess();

@@ -5,10 +5,11 @@ import { ArrowUp, RefreshCw } from "lucide-react";
 import { call, errorMessage } from "../../services/api";
 import { PostList, SpecPost } from "../../types/spec";
 import { ErrorBox, LoadingCard, Spinner } from "../common/ui";
+import { useAuth } from "../../hooks/useAuth";
 import { PostCard } from "./PostCard";
 
 const PAGE = 10;
-const CACHE_KEY = "feed_cache";
+
 
 interface Props {
   /** Tham số lọc thêm cho get_list_posts (user_id, only_exercises...) */
@@ -20,6 +21,9 @@ interface Props {
 }
 
 export function Feed({ filter = {}, cacheHome = false, header, emptyText = "Chưa có bài viết nào." }: Props) {
+  const { user } = useAuth();
+  const cacheKey = `public-feed-v1:${user?.id ?? "guest"}`;
+  const generation = useRef(0);
   const [posts, setPosts] = useState<SpecPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -38,57 +42,68 @@ export function Feed({ filter = {}, cacheHome = false, header, emptyText = "Chư
   }, [filterKey]);
 
   const refresh = useCallback(async () => {
+    const request = ++generation.current;
+    setLoading(true);
+    setLoadingMore(false);
     setError(null);
     try {
       const data = await load(0);
+      if (generation.current !== request) return;
       setPosts(data.posts);
       setHasMore(data.posts.length === PAGE);
       lastId.current = data.last_id;
       setNewItems(0);
       if (cacheHome) {
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify(data.posts)); } catch {}
+        try { sessionStorage.setItem(cacheKey, JSON.stringify({ saved: Date.now(), posts: data.posts })); } catch {}
       }
     } catch (e) {
-      setError(errorMessage(e));
+      if (generation.current === request) setError(errorMessage(e));
     } finally {
-      setLoading(false);
+      if (generation.current === request) setLoading(false);
     }
-  }, [load, cacheHome]);
+  }, [load, cacheHome, cacheKey]);
 
   useEffect(() => {
     setLoading(true);
     if (cacheHome) {
       // Hiển thị ngay dữ liệu cache, sau đó làm mới từ server
       try {
-        const cached = localStorage.getItem(CACHE_KEY);
-        if (cached) {
-          setPosts(JSON.parse(cached));
-          setLoading(false);
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+        if (cached && Date.now() - cached.saved < 300000 && Array.isArray(cached.posts)) {
+          setPosts(cached.posts);
         }
       } catch {}
     }
     refresh();
-  }, [refresh, cacheHome]);
+    window.addEventListener("online", refresh);
+    return () => {
+      generation.current++;
+      window.removeEventListener("online", refresh);
+    };
+  }, [refresh, cacheHome, cacheKey]);
 
   const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore || loading) return;
+    if (loadingMore || !hasMore || loading || error) return;
+    const request = generation.current;
     setLoadingMore(true);
     try {
       const data = await load(posts.length);
+      if (request !== generation.current) return;
       setPosts((prev) => [...prev, ...data.posts.filter((p) => !prev.some((x) => x.id === p.id))]);
       setHasMore(data.posts.length === PAGE);
     } catch (e: any) {
+      if (request !== generation.current) return;
       if (e?.code === "9994") setHasMore(false);
       else setError(errorMessage(e));
     } finally {
-      setLoadingMore(false);
+      if (request === generation.current) setLoadingMore(false);
     }
-  }, [loadingMore, hasMore, loading, load, posts.length]);
+  }, [loadingMore, hasMore, loading, error, load, posts.length]);
 
   // Pull up to load more: tự tải khi cuộn tới cuối danh sách
   useEffect(() => {
     const el = sentinel.current;
-    if (!el) return;
+    if (!el || !("IntersectionObserver" in window)) return;
     const obs = new IntersectionObserver((entries) => entries[0].isIntersecting && loadMore(), { rootMargin: "400px" });
     obs.observe(el);
     return () => obs.disconnect();
@@ -131,6 +146,12 @@ export function Feed({ filter = {}, cacheHome = false, header, emptyText = "Chư
         </div>
       )}
       {header}
+      {cacheHome && (
+        <button type="button" disabled={loading} onClick={refresh}
+          className="ml-auto flex items-center gap-2 text-sm font-semibold text-ui-accent disabled:opacity-60">
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Làm mới
+        </button>
+      )}
       {newItems > 0 && (
         <button onClick={() => { window.scrollTo({ top: 0, behavior: "smooth" }); setLoading(true); refresh(); }}
           className="btn-primary sticky top-28 sm:top-16 z-30 mx-auto flex rounded-full shadow-pop">
@@ -144,10 +165,19 @@ export function Feed({ filter = {}, cacheHome = false, header, emptyText = "Chư
         <div className="card p-8 text-center text-ui-textSecondary">{emptyText}</div>
       ) : (
         posts.map((p) => (
-          <PostCard key={`${p.id}-${p.edited_times}`} post={p} onRemoved={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))} />
+          <PostCard key={`${p.id}-${p.edited_times}`} post={p} onRemoved={(id) => {
+            setPosts((prev) => prev.filter((x) => x.id !== id));
+            if (cacheHome) {
+              try { sessionStorage.removeItem(cacheKey); } catch {}
+              refresh();
+            }
+          }} />
         ))
       )}
       <div ref={sentinel} />
+      {hasMore && !loading && !loadingMore && !error && (
+        <button type="button" onClick={loadMore} className="btn-ghost w-full">Tải thêm bài viết</button>
+      )}
       {loadingMore && <div className="flex justify-center"><Spinner /></div>}
       {!hasMore && posts.length > 0 && <p className="text-center text-sm text-ui-textMuted">Bạn đã xem hết bài viết.</p>}
     </div>

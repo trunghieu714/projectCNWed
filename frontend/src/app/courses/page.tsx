@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { Users, UserCheck, Plus, BookOpen, Clock, Check, X } from "lucide-react";
 import { Course } from "../../types/course";
 import { courseService } from "../../services/apiClient";
@@ -8,10 +9,9 @@ import { call } from "../../services/api";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function CoursesPage() {
-  const { user, isCoach, isAuthenticated, openAuth } = useAuth();
+  const { user, isCoach, isAuthenticated, isLoading: isCheckingSession, openAuth } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [enrolledIds, setEnrolledIds] = useState<number[]>([]);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [newTitle, setNewTitle] = useState<string>("");
   const [newDesc, setNewDesc] = useState<string>("");
@@ -21,7 +21,7 @@ export default function CoursesPage() {
   const [requests, setRequests] = useState<any[]>([]);
 
   const loadMyStatus = () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) return setStatusById({});
     call<any[]>("get_list_courses", { index: 0, count: 100 })
       .then((list) => setStatusById(Object.fromEntries(list.filter((c) => c.my_status).map((c) => [c.internal_id, c.my_status]))))
       .catch(() => {});
@@ -48,8 +48,8 @@ export default function CoursesPage() {
   };
 
   useEffect(() => {
-    loadCourses();
-  }, []);
+    if (!isCheckingSession) loadCourses();
+  }, [isCheckingSession, user?.id]);
 
   const loadCourses = async () => {
     setIsLoading(true);
@@ -142,8 +142,9 @@ export default function CoursesPage() {
       {/* Danh sách khóa học */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {courses.map((course) => {
-          const status = statusById[course.id] || (enrolledIds.includes(course.id) ? "PENDING" : undefined);
+          const status = statusById[course.id];
           const isEnrolled = status === "APPROVED" || status === "PENDING";
+          const canEnter = isAuthenticated && (course.can_access || status === "APPROVED");
           return (
             <div
               key={course.id}
@@ -175,7 +176,14 @@ export default function CoursesPage() {
               </div>
 
               <div className="pt-4 border-t border-ui-divider">
-                {isCoach ? (
+                {canEnter ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Link className="btn-primary flex-1" href={`/courses/${course.id}`}>Bảng tin lớp</Link>
+                    <Link className="btn-secondary flex-1" href={`/courses/${course.id}?tab=exercises`}>
+                      {course.teacher_id === user?.id ? "Quản lý bài tập" : "Bài tập lớp"}
+                    </Link>
+                  </div>
+                ) : isCoach ? (
                   course.teacher_id === user?.id ? (
                     <div className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-amber-50 text-ui-orange border border-amber-200">
                       <span>🎖️</span>

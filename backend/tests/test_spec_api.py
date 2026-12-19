@@ -18,6 +18,21 @@ def api(name, token=None, files=None, **data):
 def phone():
     return "09" + "".join(random.choice("0123456789") for _ in range(8))
 
+def test_web_phone_registration_and_login():
+    number = phone()
+    credentials = {"username": number, "password": "abc12345"}
+    data = api("signup", phonenumber=number, password=credentials["password"], role="coach").json()["data"]
+    assert client.post("/api/v1/auth/login", data=credentials).status_code == 403
+    code = data["verify_code"]
+    wrong = "000000" if code != "000000" else "111111"
+    assert api("check_verify_code", phonenumber=number, verify_code=wrong).json()["code"] != "1000"
+    session = api("check_verify_code", phonenumber=number, verify_code=code).json()["data"]
+    assert number not in session["username"]
+    assert session["role"].lower() == "coach"
+    profile = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer " + session["token"]})
+    assert profile.json()["username"] == session["username"]
+    assert client.post("/api/v1/auth/login", data=credentials).json()["user_id"] == session["id"]
+
 def register(role, username):
     ph = phone()
     r = api("signup", phonenumber=ph, password="abc12345", role=role, uuid="dev-1")
@@ -97,11 +112,12 @@ def test_full_exercise_flow():
     students = api("get_list_students", gv["token"], course_id=gv["id"]).json()["data"]
     assert students["total"] == 1
 
-    # Feed của HV ưu tiên bài của khóa đã đăng ký
+    # Bảng tin chung tách khỏi nội dung riêng của lớp.
     other = register("GV", f"gvx{s}")
     api("add_post", other["token"], described="Bài của GV khác đăng sau")
     feed = api("get_list_posts", hv["token"], index=0, count=10).json()["data"]["posts"]
-    assert feed[0]["id"] == ex_post_id
+    assert all(post["id"] != ex_post_id for post in feed)
+    assert api("get_post", hv["token"], id=ex_post_id).json()["code"] == "1000"
 
     # HV nộp 2 video -> ghép video, chấm 2 góc, bot comment kèm điểm + HTML chi tiết lỗi
     r = api("add_post", hv["token"], files={"left_video": video("l.mp4", VIDEO), "right_video": video("r.mp4", VIDEO_2)},
@@ -128,9 +144,9 @@ def test_full_exercise_flow():
     assert api("edit_post", gv["token"], id=ex_post_id, described="sửa").json()["code"] == "1010"
     assert api("delete_post", gv["token"], id=ex_post_id).json()["code"] == "1009"
 
-    # GV khác nộp bài tập của GV này -> đăng được nhưng không chấm
+    # GV ngoài lớp không thể đăng bài trong lớp.
     r = api("add_post", other["token"], files={"left_video": video()}, exercise_id=ex_post_id, described="thử")
-    assert r.json()["code"] == "1000" and r.json()["data"]["submission_id"] is None
+    assert r.json()["code"] == "1009"
 
 def _result_zip(score=77.5, html="<h1>Lỗi cổ tay phải</h1>", drop=None):
     import io
@@ -160,12 +176,14 @@ def test_grading_result_zip():
     # Server tự chấm xong -> có result.zip tải được qua /storage
     res = api("get_grading_result", hv["token"], id=sub_post_id).json()
     assert res["code"] == "1000", res
-    zf = zipfile.ZipFile(io.BytesIO(client.get(res["data"]["url"]).content))
+    headers = {"Authorization": f"Bearer {hv['token']}"}
+    assert TestClient(app).get(res["data"]["url"]).status_code == 401
+    zf = zipfile.ZipFile(io.BytesIO(client.get(res["data"]["url"], headers=headers).content))
     assert {"report.html", "result.json"} <= set(zf.namelist())
     # Báo cáo đầy đủ (zip + link "Xem 3D") có khung xương 3D; bình luận điểm chỉ giữ bản gọn
     assert "class=sk3d" in zf.read("report.html").decode("utf-8")
-    assert "class=sk3d" in client.get(res["data"]["report_url"]).text
-    skeleton = client.get(res["data"]["skeleton_url"]).json()           # trang web vẽ khung xương 3D cạnh video
+    assert "class=sk3d" in client.get(res["data"]["report_url"], headers=headers).text
+    skeleton = client.get(res["data"]["skeleton_url"], headers=headers).json()
     assert skeleton["sides"]["left"]["frames"] and skeleton["sides"]["left"]["bones"]
     bot = [c for c in api("get_comment", hv["token"], id=sub_post_id).json()["data"] if c["is_bot_evaluation"]][0]
     assert "class=sk3d" not in bot["detail_mistakes"] and "Xem 3D" in bot["detail_mistakes"]
@@ -191,7 +209,7 @@ def test_grading_result_zip():
     assert api("get_submission", hv["token"], id=sub_id).json()["data"]["score"] == 77.5
     # Tải lại đúng file zip vừa gửi
     url = api("get_grading_result", hv["token"], id=sub_post_id).json()["data"]["url"]
-    assert zipfile.ZipFile(io.BytesIO(client.get(url).content)).read("report.html").decode() == "<h1>Lỗi cổ tay phải</h1>"
+    assert zipfile.ZipFile(io.BytesIO(client.get(url, headers=headers).content)).read("report.html").decode() == "<h1>Lỗi cổ tay phải</h1>"
 
 def test_edit_post_video_indices_rules():
     hv = register("HV", f"hve{suffix()}")
@@ -221,8 +239,9 @@ def test_edit_post_video_indices_rules():
 
 def test_upload_and_text_limits():
     hv = register("HV", f"hvl{suffix()}")
-    short = make_video_bytes(seconds=4)
-    assert api("add_post", hv["token"], files={"left_video": video("s.mp4", short)}).json()["code"] == "1004"
+    short = make_video_bytes(seconds=0.5)
+    assert api("add_post", hv["token"], files={"left_video": video("s.mp4", short)}).json()["code"] == "1000"
+    assert api("add_post", hv["token"], files={"left_video": video("bad.mp4", b"invalid")}).json()["code"] == "1007"
     assert api("add_post", hv["token"], files={"left_video": ("a.txt", b"abc", "text/plain")}).json()["code"] == "1007"
     assert api("add_post", hv["token"], described=" ".join(["từ"] * 501)).json()["code"] == "1004"
     assert api("add_post", hv["token"]).json()["code"] == "1002"
@@ -308,7 +327,7 @@ def test_push_settings_and_misc():
     assert api("check_new_version", last_update="0.1").json()["data"]["version"]["require"] == 1
     assert api("change_password", a["token"], password="abc12345", new_password="abc12345").json()["code"] == "1004"
     assert api("change_password", a["token"], password="abc12345", new_password="newpass99").json()["code"] == "1000"
-    assert api("get_list_posts", "not-a-token").json()["code"] == "1000"  # khách vẫn xem được
+    assert api("get_list_posts", "not-a-token").json()["code"] == "9998"
     assert api("like", "not-a-token", id=1).json()["code"] == "9998"
 
 def test_admin_api():
@@ -336,11 +355,10 @@ def test_feed_keeps_posts_without_course_for_enrolled_student():
     other = register("HV", f"hvg{s}")
     api("set_request_course", hv["token"], course_id=gv["id"])
     api("set_approve_enrollment", gv["token"], user_id=hv["id"], is_accept=1)
-    course_post = api("add_post", gv["token"], described="bài trong khóa").json()["data"]["id"]
+    course_post = api("add_post", gv["token"], described="bài trong khóa", course_id=gv["id"]).json()["data"]["id"]
     free_post = api("add_post", other["token"], described="bài tự do không thuộc khóa nào").json()["data"]["id"]
     ids = [p["id"] for p in api("get_list_posts", hv["token"], count=100).json()["data"]["posts"]]
-    assert course_post in ids and free_post in ids
-    assert ids.index(course_post) < ids.index(free_post)  # bài của khóa đã đăng ký được ưu tiên
+    assert course_post not in ids and free_post in ids
 
 def test_old_database_gets_new_columns(tmp_path):
     import sqlite3

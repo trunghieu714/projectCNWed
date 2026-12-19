@@ -62,6 +62,25 @@ def init_db():
         _add_missing_columns()
     except Exception as e:
         print(f"[WARN] Không thể tự động bổ sung cột mới: {e}")
+    with engine.begin() as conn:
+        conn.execute(text("""
+            UPDATE exercises SET course_id = (
+                SELECT courses.id FROM courses WHERE courses.teacher_id = exercises.created_by
+            )
+            WHERE course_id IS NULL AND EXISTS (
+                SELECT 1 FROM courses WHERE courses.teacher_id = exercises.created_by
+            )
+        """))
+        conn.execute(text("""
+            UPDATE social_posts SET course_id = COALESCE(
+                (SELECT exercises.course_id FROM exercises WHERE exercises.id = social_posts.exercise_id),
+                (SELECT exercises.course_id FROM submissions JOIN exercises ON exercises.id = submissions.exercise_id
+                    WHERE submissions.id = social_posts.submission_id),
+                (SELECT exercises.course_id FROM exercises WHERE exercises.post_id = social_posts.id)
+            )
+            WHERE course_id IS NULL AND (exercise_id IS NOT NULL OR submission_id IS NOT NULL
+                OR id IN (SELECT post_id FROM exercises WHERE post_id IS NOT NULL))
+        """))
 
 def get_db():
     db = SessionLocal()

@@ -1,15 +1,17 @@
 from contextlib import asynccontextmanager
 import os
 import re
-from fastapi import FastAPI, Request, HTTPException, status
+from fastapi import FastAPI, Request, HTTPException, Depends, status
 from fastapi.responses import StreamingResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
 from app.core.config import settings
-from app.core.database import init_db
+from app.core.database import get_db, init_db
 from app.core.errors import ApiError, api_error_handler
 from app.api.v1.api import api_router
 from app.api.spec.router import spec_router
+from app.api.deps import get_current_user, optional_oauth2_scheme
+from app.services.storage_access import check_storage_access
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -42,7 +44,14 @@ app.add_middleware(
 
 # Streaming video với hỗ trợ HTTP 206 Partial Content (Range header) chuẩn cho mọi trình duyệt
 @app.get("/storage/{file_path:path}")
-async def stream_storage_file(file_path: str, request: Request):
+def stream_storage_file(
+    file_path: str, request: Request, db: Session = Depends(get_db),
+    bearer: str | None = Depends(optional_oauth2_scheme),
+):
+    token = bearer or request.cookies.get("motionai_media")
+    if not token:
+        raise HTTPException(status_code=401, detail="Bạn cần đăng nhập để xem tệp.")
+    user = get_current_user(token, db)
     full_path = os.path.join("storage", file_path)
     if not os.path.isfile(full_path):
         alt_path = os.path.join("backend", "storage", file_path)
@@ -54,6 +63,9 @@ async def stream_storage_file(file_path: str, request: Request):
     real_root = os.path.realpath("storage")
     if not os.path.realpath(full_path).startswith(real_root + os.sep):
         raise HTTPException(status_code=404, detail="Không tìm thấy tệp.")
+    canonical_path = os.path.relpath(os.path.realpath(full_path), real_root).replace(os.sep, "/")
+    check_storage_access(db, canonical_path, user)
+    cache_headers = {"Accept-Ranges": "bytes", "Cache-Control": "private, no-store"}
     import mimetypes
     content_type = mimetypes.guess_type(full_path)[0] or "application/octet-stream"
     if full_path.endswith((".mp4", ".mov", ".m4v")):
@@ -62,11 +74,11 @@ async def stream_storage_file(file_path: str, request: Request):
     range_header = request.headers.get("range")
 
     if not range_header:
-        return FileResponse(full_path, media_type=content_type, headers={"Accept-Ranges": "bytes"})
+        return FileResponse(full_path, media_type=content_type, headers=cache_headers)
 
     range_match = re.match(r"bytes=(\d+)-(\d*)", range_header)
     if not range_match:
-        return FileResponse(full_path, media_type=content_type, headers={"Accept-Ranges": "bytes"})
+        return FileResponse(full_path, media_type=content_type, headers=cache_headers)
 
     start = int(range_match.group(1))
     end = int(range_match.group(2)) if range_match.group(2) else file_size - 1
@@ -93,15 +105,11 @@ async def stream_storage_file(file_path: str, request: Request):
 
     headers = {
         "Content-Range": f"bytes {start}-{end}/{file_size}",
-        "Accept-Ranges": "bytes",
+        **cache_headers,
         "Content-Length": str(content_length),
         "Content-Type": content_type,
     }
     return StreamingResponse(file_iterator(), status_code=status.HTTP_206_PARTIAL_CONTENT, headers=headers)
-
-# Phục vụ thư mục static chứa video output (fallback)
-os.makedirs("storage", exist_ok=True)
-app.mount("/storage", StaticFiles(directory="storage"), name="storage")
 
 # Đăng ký Router V1 (REST) và bộ API theo đúng đặc tả restful_api (POST /api/<tên_api>)
 app.include_router(api_router, prefix=settings.API_V1_STR)

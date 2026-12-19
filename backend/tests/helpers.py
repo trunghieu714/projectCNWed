@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 
 def make_video_bytes(seconds: float = 11, seed: int = 0, fps: int = 10, size=(160, 120)) -> bytes:
-    """Video mp4 thật (đọc được bằng OpenCV) để vượt qua kiểm tra thời lượng tối thiểu 10 giây."""
+    """Tạo video MP4 đọc được bằng OpenCV."""
     fd, path = tempfile.mkstemp(suffix=".mp4")
     os.close(fd)
     out = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), fps, size)

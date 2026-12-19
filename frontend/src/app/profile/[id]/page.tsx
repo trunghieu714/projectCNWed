@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Ban, Camera, MessageCircle, Pencil } from "lucide-react";
 import { call, errorMessage, mediaUrl } from "../../../services/api";
@@ -10,10 +9,12 @@ import { usernameError } from "../../../lib/validation";
 import { UserInfo } from "../../../types/spec";
 import { Avatar, ErrorBox, Modal, RoleBadge, Spinner } from "../../../components/common/ui";
 import { Feed } from "../../../components/feed/Feed";
+import { useChat } from "../../../components/common/ChatDock";
 
 export default function ProfilePage() {
   const { id } = useParams<{ id: string }>();
   const { session, refreshUser } = useAuth();
+  const { openChat } = useChat();
   const [info, setInfo] = useState<UserInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -77,27 +78,29 @@ export default function ProfilePage() {
   return (
     <div>
       <div className="border-b border-ui-divider bg-ui-card">
-        <div className="mx-auto max-w-[940px]">
-          <div className="relative h-48 rounded-b-lg bg-gradient-to-b from-ui-divider to-ui-border sm:h-72"
-            style={info.cover_image ? { backgroundImage: `url(${mediaUrl(info.cover_image)})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} />
-          <div className="flex flex-col items-center gap-3 px-4 pb-4 sm:flex-row sm:items-end">
-            <div className="-mt-16 rounded-full border-4 border-ui-divider"><Avatar src={info.avatar} name={info.username} size={150} /></div>
-            <div className="flex-1 text-center sm:text-left">
-              <h1 className="text-3xl font-bold">{info.full_name || info.username}</h1>
-              <div className="flex flex-wrap items-center justify-center gap-2 text-ui-textSecondary sm:justify-start">
+        <div className="isolate mx-auto max-w-[940px]">
+          <div className="h-36 rounded-b-2xl bg-gradient-to-br from-ui-accentSoft to-ui-accentBorder bg-cover bg-center sm:h-56 lg:h-64"
+            style={info.cover_image ? { backgroundImage: `url(${mediaUrl(info.cover_image)})` } : undefined} />
+          <div className="flex flex-col items-center gap-3 px-4 pb-5 sm:flex-row sm:items-start sm:gap-4">
+            <div className="relative z-10 -mt-12 shrink-0 overflow-hidden rounded-full border-4 border-ui-card bg-ui-card shadow-card sm:-mt-14">
+              <Avatar src={info.avatar} name={info.username} size={112} />
+            </div>
+            <div className="min-w-0 flex-1 text-center sm:pt-4 sm:text-left">
+              <h1 className="break-words text-2xl font-bold sm:text-3xl">{info.full_name || info.username}</h1>
+              <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-ui-textSecondary sm:justify-start">
                 @{info.username} <RoleBadge label={info.role_label} />
                 <span>· {info.listing} bài viết</span>
                 <span>· {info.role_label === "GV" ? `${info.followed} học viên` : `${info.followed} khóa học`}</span>
                 {info.height ? <span>· {info.height} cm</span> : null}
               </div>
-              {info.description && <p className="mt-1">{info.description}</p>}
+              {info.description && <p className="mt-2 break-words">{info.description}</p>}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-center gap-2 sm:shrink-0 sm:pt-4">
               {isMe ? (
                 <button onClick={openEdit} className="btn-secondary"><Pencil className="h-4 w-4" /> Chỉnh sửa trang cá nhân</button>
               ) : (
                 <>
-                  {!info.is_blocked && <Link href={`/messages?partner=${info.id}`} className="btn-primary"><MessageCircle className="h-4 w-4" /> Nhắn tin</Link>}
+                  {!info.is_blocked && <button type="button" onClick={() => openChat(info.id)} className="btn-primary"><MessageCircle className="h-4 w-4" /> Nhắn tin</button>}
                   <button onClick={toggleBlock} className="btn-secondary"><Ban className="h-4 w-4" /> {info.is_blocked ? "Bỏ chặn" : "Chặn"}</button>
                 </>
               )}

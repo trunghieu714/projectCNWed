@@ -75,6 +75,15 @@ class CourseService:
     def __init__(self, db: Session):
         self.db = db
 
+    def accessible_ids(self, user: Optional[User]) -> Set[int]:
+        if not user:
+            return set()
+        courses = self.db.query(Course.id)
+        if user.role == UserRole.ADMIN:
+            return {row.id for row in courses}
+        owned = {row.id for row in courses.filter(Course.teacher_id == user.id)}
+        return owned | self.approved_course_ids(user.id)
+
     def ensure_course(self, teacher: User) -> Course:
         """Mỗi GV có đúng 1 khóa học (Slide 27); tạo tự động khi GV hoạt động lần đầu."""
         course = self.db.query(Course).filter(Course.teacher_id == teacher.id).first()

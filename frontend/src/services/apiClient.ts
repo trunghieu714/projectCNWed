@@ -1,4 +1,5 @@
 import axios from "axios";
+import { clearSession, getToken, SESSION_EXPIRED_EVENT } from "./api";
 import { SubmissionResponse } from "../types/submission";
 import { Exercise } from "../types/exercise";
 import { User, TokenResponse, LoginCredentials, RegisterCredentials } from "../types/auth";
@@ -31,9 +32,10 @@ apiClient.interceptors.response.use(
     if (data && data.detail === undefined && typeof data.message === "string") {
       data.detail = data.message;
     }
-    if (error.response?.status === 401 && typeof window !== "undefined") {
-      localStorage.removeItem("access_token");
-      localStorage.removeItem("user_data");
+    const token = getToken();
+    if (error.response?.status === 401 && token && error.config?.headers?.Authorization === `Bearer ${token}`) {
+      clearSession();
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     }
     return Promise.reject(error);
   }
@@ -67,14 +69,14 @@ export const authService = {
   },
 
   async getMe(): Promise<User> {
-    const response = await apiClient.get<User>("/auth/me");
+    const response = await apiClient.get<User>("/auth/me", { withCredentials: true });
     return response.data;
   },
 
   logout(): void {
     if (typeof window !== "undefined") {
-      localStorage.removeItem("access_token");
-      localStorage.removeItem("user_data");
+      clearSession();
+      apiClient.delete("/auth/media-session", { withCredentials: true }).catch(() => {});
     }
   },
 };
@@ -85,8 +87,8 @@ export const exerciseService = {
     await apiClient.delete(`/exercises/${exerciseId}`);
   },
 
-  async getExercises(category?: string): Promise<Exercise[]> {
-    const params = category && category !== "all" ? { category } : {};
+  async getExercises(category?: string, courseId?: number): Promise<Exercise[]> {
+    const params = { category: category === "all" ? undefined : category, course_id: courseId };
     const response = await apiClient.get<Exercise[]>("/exercises/", { params });
     return response.data;
   },
@@ -106,6 +108,10 @@ export const exerciseService = {
 
 // 3. Course Services (Slide 25 & 27)
 export const courseService = {
+  async getFeed(courseId: number, skip = 0): Promise<Post[]> {
+    const response = await apiClient.get<Post[]>(`/courses/${courseId}/feed`, { params: { skip } });
+    return response.data;
+  },
   async getCourses(): Promise<Course[]> {
     const response = await apiClient.get<{ code: string; data: Course[] }>("/courses/");
     return response.data.data;
@@ -171,6 +177,17 @@ export const postService = {
 
   async createPost(input: CreatePostInput): Promise<Post> {
     const response = await apiClient.post<Post>("/posts/", input);
+    return response.data;
+  },
+
+  async createPostWithMedia(input: CreatePostInput, images: File[], video?: File): Promise<Post> {
+    const form = new FormData();
+    form.append("content", input.content);
+    if (input.course_id != null) form.append("course_id", String(input.course_id));
+    if (input.submission_id != null) form.append("submission_id", String(input.submission_id));
+    images.forEach(image => form.append("images", image));
+    if (video) form.append("video", video);
+    const response = await apiClient.post<Post>("/posts/media", form);
     return response.data;
   },
 

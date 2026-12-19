@@ -62,6 +62,10 @@ class PostService:
             raise not_found_post()
         return post
 
+    def require_post_access(self, post: SocialPost, viewer: Optional[User]) -> None:
+        if post.course_id is not None and post.course_id not in self.courses.accessible_ids(viewer):
+            raise no_access("Bài viết này chỉ dành cho thành viên của lớp.")
+
     def resolve_exercise(self, exercise_id: Optional[int], legacy_ids: bool = False) -> Optional[Exercise]:
         """exercise_id theo đặc tả là id bài viết của GV; legacy_ids=True ưu tiên id bảng exercises (API v1 cũ)."""
         if not exercise_id:
@@ -104,13 +108,19 @@ class PostService:
         course: Optional[Course] = None
         if exercise:
             course = exercise.course or self.courses.get_by_spec_id(course_id)
+            if not exercise.course_id and user.role == UserRole.STUDENT:
+                raise no_access("Bài tập chưa được gắn vào lớp học.")
             if (user.role == UserRole.STUDENT and exercise.course_id
                     and not self.courses.is_approved_member(exercise.course_id, user.id)):
                 raise no_access("Bạn cần tham gia khóa học (được GV duyệt) trước khi nộp bài.")
-        elif is_coach:
+        elif is_coach and (left_video or right_video):
             course = self.courses.ensure_course(user)
         elif course_id:
             course = self.courses.get_by_spec_id(course_id)
+            if not course:
+                raise ApiError("9994", "Không tìm thấy lớp học.", 404)
+        if course and course.id not in self.courses.accessible_ids(user):
+            raise no_access("Bạn cần được duyệt vào lớp để đăng bài hoặc nộp bài.")
 
         prefix = f"post_u{user.id}"
         left_url = video_service.save_video_upload(left_video, prefix + "_left") if left_video else None
@@ -203,6 +213,7 @@ class PostService:
     def edit_post(self, user: User, post_id: int, described: Optional[str] = None, video_indices: Optional[str] = None,
                   left_video=None, right_video=None) -> SocialPost:
         post = self.get_post_or_404(post_id)
+        self.require_post_access(post, user)
         if post.user_id != user.id:
             raise no_access("Không có quyền sửa bài viết của người khác.")
         if user.role == UserRole.COACH and self.is_exercise_post(post) and self.submission_count(post.exercise, user.id) > 0:
@@ -263,6 +274,7 @@ class PostService:
 
     def delete_post(self, user: User, post_id: int) -> None:
         post = self.get_post_or_404(post_id)
+        self.require_post_access(post, user)
         if not self.can_delete(post, user):
             raise no_access("Giáo viên không được xóa bài viết; chỉ chủ bài viết là học viên mới xóa được.")
         if post.exercise and post.exercise.post_id == post.id:
@@ -313,6 +325,7 @@ class PostService:
             "comments_count": comment_count,
             "is_liked": is_liked,
             "video": videos,
+            "image_urls": [image.url for image in post.images],
             "video_left_url": post.video_left_url,
             "video_right_url": post.video_right_url,
             "video_fused_url": post.video_fused_url,
@@ -362,34 +375,18 @@ class PostService:
         return q
 
     def list_posts(self, viewer: Optional[User], index: int = 0, count: int = 20, user_id: Optional[int] = None,
-                   last_id: Optional[int] = None, only_exercises: bool = False) -> Dict[str, Any]:
-        """
-        Slide 27: HV đăng nhập thấy ưu tiên bài của khóa học đã đăng ký, sau đó tới bài của người khác;
-        sắp xếp theo thời gian, không hiển thị bài của người bị chặn.
-        """
+                   last_id: Optional[int] = None, only_exercises: bool = False, course_id: Optional[int] = None) -> Dict[str, Any]:
+        if course_id is not None and course_id not in self.courses.accessible_ids(viewer):
+            raise no_access("Bảng tin này chỉ dành cho thành viên của lớp.")
         if user_id and viewer and self.rel.is_blocked_between(viewer.id, user_id):
             raise no_access("Không thể xem trang của người dùng này.")
-        q = self._visible_post_query(viewer)
+        q = self._visible_post_query(viewer).filter(SocialPost.course_id == course_id)
         if user_id:
             q = q.filter(SocialPost.user_id == user_id)
         if only_exercises:
             q = q.filter(SocialPost.id.in_(self.db.query(Exercise.post_id).filter(Exercise.post_id.isnot(None))))
         order = (SocialPost.created_at.desc(), SocialPost.id.desc())
-        ids: List[int]
-        if viewer and viewer.role == UserRole.STUDENT and not user_id:
-            course_ids = self.courses.approved_course_ids(viewer.id)
-            teacher_ids = {c.teacher_id for c in self.db.query(Course).filter(Course.id.in_(course_ids)).all()} if course_ids else set()
-            # coalesce: bài không thuộc khóa nào (course_id NULL) vẫn nằm ở nhóm "bài khác" thay vì bị NULL loại mất
-            priority_filter = (func.coalesce(SocialPost.course_id, -1).in_(course_ids)
-                               | SocialPost.user_id.in_(teacher_ids)) if course_ids else None
-            if priority_filter is not None:
-                first = [p.id for p in q.filter(priority_filter).order_by(*order).with_entities(SocialPost.id)]
-                rest = [p.id for p in q.filter(~priority_filter).order_by(*order).with_entities(SocialPost.id)]
-                ids = first + rest
-            else:
-                ids = [p.id for p in q.order_by(*order).with_entities(SocialPost.id)]
-        else:
-            ids = [p.id for p in q.order_by(*order).with_entities(SocialPost.id)]
+        ids = [p.id for p in q.order_by(*order).with_entities(SocialPost.id)]
         page_ids = ids[index:index + count]
         posts = {p.id: p for p in self.db.query(SocialPost).filter(SocialPost.id.in_(page_ids)).all()} if page_ids else {}
         items = [self.serialize(posts[i], viewer) for i in page_ids if i in posts]
@@ -398,18 +395,20 @@ class PostService:
 
     def get_post(self, viewer: Optional[User], post_id: int) -> Dict[str, Any]:
         post = self.get_post_or_404(post_id)
+        self.require_post_access(post, viewer)
         if viewer and self.rel.is_blocked_between(viewer.id, post.user_id):
             raise no_access("Bạn không thể xem bài viết này.")
         return self.serialize(post, viewer, detail=True)
 
     def check_new_items(self, viewer: Optional[User], last_id: int) -> int:
-        return self._visible_post_query(viewer).filter(SocialPost.id > last_id).count()
+        return self._visible_post_query(viewer).filter(SocialPost.course_id.is_(None), SocialPost.id > last_id).count()
 
     # ------------------------------------------------------------------------------------------
     # Like / báo cáo
     # ------------------------------------------------------------------------------------------
     def toggle_like(self, user: User, post_id: int) -> Tuple[bool, int]:
         post = self.get_post_or_404(post_id)
+        self.require_post_access(post, user)
         if self.rel.is_blocked_between(user.id, post.user_id):
             raise no_access("Không thể tương tác với bài viết này.")
         existing = self.db.query(PostLike).filter(PostLike.post_id == post.id, PostLike.user_id == user.id).first()
@@ -429,6 +428,7 @@ class PostService:
 
     def report(self, user: User, post_id: int, subject: str, details: Optional[str]) -> None:
         post = self.get_post_or_404(post_id)
+        self.require_post_access(post, user)
         if self.db.query(PostReport).filter(PostReport.post_id == post.id, PostReport.user_id == user.id).first():
             raise ApiError("1010", "Bạn đã báo cáo bài viết này trước đó.")
         self.db.add(PostReport(post_id=post.id, user_id=user.id, subject=subject.strip()[:200], details=details))
@@ -460,13 +460,15 @@ class PostService:
 
     def get_comments(self, viewer: Optional[User], post_id: int, index: int = 0, count: int = 50) -> List[Dict[str, Any]]:
         post = self.get_post_or_404(post_id)
+        self.require_post_access(post, viewer)
         if viewer and self.rel.is_blocked_between(viewer.id, post.user_id):
             raise no_access("Bạn không thể xem bài viết này.")
         return [self.serialize_comment(c, viewer) for c in self._visible_comments(post.id, viewer, index, count)]
 
-    def set_comment(self, user: User, post_id: int, comment: Optional[str], score: Optional[float] = None,
-                    detail_mistakes: Optional[str] = None, index: int = 0, count: int = 50) -> List[Dict[str, Any]]:
+    def create_comment(self, user: User, post_id: int, comment: Optional[str], score: Optional[float] = None,
+                       detail_mistakes: Optional[str] = None) -> Comment:
         post = self.get_post_or_404(post_id)
+        self.require_post_access(post, user)
         if self.rel.is_blocked_between(user.id, post.user_id):
             raise no_access("Không thể bình luận bài viết này.")
         is_bot = user.role == UserRole.ADMIN and (score is not None or detail_mistakes)
@@ -485,7 +487,12 @@ class PostService:
         self.db.commit()
         self.notifier.notify(post.user_id, "comment", "Bình luận mới",
                              f"{user.full_name or user.username}: {text[:80]}", post.id, user.id)
-        return self.get_comments(user, post.id, index, count)
+        return c
+
+    def set_comment(self, user: User, post_id: int, comment: Optional[str], score: Optional[float] = None,
+                    detail_mistakes: Optional[str] = None, index: int = 0, count: int = 50) -> List[Dict[str, Any]]:
+        self.create_comment(user, post_id, comment, score=score, detail_mistakes=detail_mistakes)
+        return self.get_comments(user, post_id, index, count)
 
     # ------------------------------------------------------------------------------------------
     # Tìm kiếm (Slide 31: "Nga thiên hồ múa" vẫn tìm ra "múa Hồ Thiên Nga")
@@ -495,7 +502,7 @@ class PostService:
         tokens = search_tokens(keyword or "")
         if not tokens:
             raise param_missing("keyword")
-        q = self._visible_post_query(viewer)
+        q = self._visible_post_query(viewer).filter(SocialPost.course_id.is_(None))
         if user_id:
             q = q.filter(SocialPost.user_id == user_id)
         matches = []

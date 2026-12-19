@@ -66,6 +66,7 @@ class AIEngineFactory:
         config = {
             "remote_url": getattr(settings, "AI_REMOTE_URL", None),
             "remote_timeout": getattr(settings, "AI_REMOTE_TIMEOUT", 900),
+            "remote_max_edge": getattr(settings, "AI_REMOTE_MAX_EDGE", 0),
             "remote_api_key": getattr(settings, "AI_REMOTE_API_KEY", None),
             "remote_poll_interval": getattr(settings, "AI_REMOTE_POLL_INTERVAL", 5.0),
             "yolo_weights": getattr(settings, "YOLO_POSE_WEIGHTS", "yolo26x-pose.pt"),

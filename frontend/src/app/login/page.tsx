@@ -1,23 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Activity, ArrowLeft } from "lucide-react";
+import { Activity } from "lucide-react";
 import { AuthForm } from "../../components/auth/AuthForm";
 
 export default function LoginPage() {
-  const router = useRouter();
-
   return (
     <div className="min-h-screen bg-ui-bg text-ui-text">
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 sm:px-8">
-        <Link href="/feed" className="inline-flex min-h-11 items-center gap-2.5 font-bold tracking-tight">
+        <div className="inline-flex min-h-11 items-center gap-2.5 font-bold tracking-tight">
           <span className="rounded-xl bg-ui-accent p-2 text-white"><Activity className="h-5 w-5" aria-hidden="true" /></span>
           MotionAI Coach
-        </Link>
-        <Link href="/feed" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ui-accent hover:underline">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Về Bảng tin
-        </Link>
+        </div>
       </header>
 
       <div className="mx-auto max-w-6xl px-4 pb-8 pt-2 sm:px-8 sm:pb-14 sm:pt-6">
@@ -28,7 +21,7 @@ export default function LoginPage() {
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-200">Chia sẻ buổi tập trên Bảng tin và nộp video để nhận điểm từ AI.</p>
           </div>
           <div className="flex flex-col justify-center px-5 py-7 sm:px-10 sm:py-10">
-            <AuthForm onSuccess={() => router.replace("/feed")} />
+            <AuthForm />
           </div>
         </div>
       </div>

@@ -50,7 +50,6 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
   const [right, setRight] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -60,10 +59,8 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
     setDescribed(mode === "edit" && post ? post.described.replace(/^(#(course|exercise)_\d+\s*)+/, "") : "");
   }, [open, mode, post]);
 
-  const pick = async (side: "L" | "R", f: File) => {
-    setChecking(true);
-    const err = await videoError(f);
-    setChecking(false);
+  const pick = (side: "L" | "R", f: File) => {
+    const err = videoError(f);
     if (err) return setError(err);
     setError(null);
     side === "L" ? setLeft(f) : setRight(f);
@@ -140,11 +137,10 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
             onPick={(f) => pick("R", f)} onClear={() => setRight(null)} />
         </div>
         <p className="text-xs text-ui-textSecondary">
-          Tối đa 02 video (2 góc nhìn quay cùng lúc), mỗi video tối thiểu 10 giây. Hai video sẽ được ghép thành một.
+          Chọn một video hoặc hai góc quay cùng lúc. Nếu chọn hai video, hệ thống sẽ ghép chúng thành một.
         </p>
-        {checking && <p className="flex items-center gap-2 text-sm text-ui-textSecondary"><Spinner /> Đang kiểm tra video...</p>}
         {error && <ErrorBox message={error} />}
-        <button className="btn-primary w-full py-2.5" disabled={busy || checking}>
+        <button className="btn-primary w-full py-2.5" disabled={busy}>
           {busy ? <><Spinner className="text-white" /> Đang tải lên...</> : mode === "submit" ? "Nộp bài" : mode === "edit" ? "Lưu" : "Đăng"}
         </button>
       </form>

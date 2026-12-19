@@ -1,5 +1,5 @@
 from typing import Dict, Any
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from ....core.database import get_db
@@ -9,7 +9,7 @@ from ....schemas.user import (
 )
 from ....schemas.response import ApiResponse, ErrorCodes
 from ....services.auth_service import AuthService
-from ...deps import get_current_user
+from ...deps import get_current_user, oauth2_scheme
 from ....models.entities import User
 
 router = APIRouter()
@@ -30,8 +30,17 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     return service.login(login_data)
 
 @router.get("/me", response_model=UserResponse)
-def get_current_user_profile(current_user: User = Depends(get_current_user)):
+def get_current_user_profile(
+    request: Request, response: Response, current_user: User = Depends(get_current_user),
+    token: str = Depends(oauth2_scheme),
+):
+    response.set_cookie("motionai_media", token, httponly=True, samesite="lax",
+                        secure=request.url.scheme == "https", path="/storage")
     return current_user
+
+@router.delete("/media-session", status_code=status.HTTP_204_NO_CONTENT)
+def clear_media_session(response: Response):
+    response.delete_cookie("motionai_media", path="/storage")
 
 # 2. Cập nhật thông tin người dùng (API set_user_info chuẩn Slide 3 & PUT /me)
 @router.post("/set_user_info", response_model=ApiResponse[UserResponse])

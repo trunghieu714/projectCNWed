@@ -1,45 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Dumbbell, GraduationCap, MessageCircle, PenLine } from "lucide-react";
-import { Avatar, ErrorBox, LoadingCard } from "../../components/common/ui";
+import { ArrowRight, Dumbbell, GraduationCap, PenLine } from "lucide-react";
+import { Avatar, LoadingCard } from "../../components/common/ui";
 import { CreatePostModal } from "../../components/feed/CreatePostModal";
-import { PostCard } from "../../components/feed/PostCard";
+import { Feed } from "../../components/feed/Feed";
 import { useAuth } from "../../hooks/useAuth";
-import { postService } from "../../services/apiClient";
-import { Post } from "../../types/post";
-
 export default function FeedPage() {
   const { user, tokenData, isAuthenticated, isCoach, isLoading: isCheckingSession, openAuth } = useAuth();
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const [retry, setRetry] = useState(0);
+  const [revision, setRevision] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  useEffect(() => {
-    if (isCheckingSession) return;
-
-    let active = true;
-    setIsLoading(true);
-    setHasError(false);
-    setPosts([]);
-    postService.getFeed().then(
-      (data) => {
-        if (!active) return;
-        setPosts(data);
-        setIsLoading(false);
-      },
-      () => {
-        if (!active) return;
-        setHasError(true);
-        setIsLoading(false);
-      },
-    );
-
-    return () => { active = false; };
-  }, [isAuthenticated, isCheckingSession, retry]);
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-x-8">
@@ -56,7 +27,7 @@ export default function FeedPage() {
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            disabled={isLoading}
+            disabled={isCheckingSession}
             className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl border border-ui-divider bg-ui-subtle px-3 text-left text-sm font-medium text-ui-text transition hover:border-ui-accentBorder hover:bg-ui-accentSoft disabled:opacity-60"
           >
             <PenLine className="h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" /> Viết bài mới
@@ -86,25 +57,10 @@ export default function FeedPage() {
         </div>
       </aside>
 
-      <section aria-label="Bài viết trên Bảng tin" aria-busy={isLoading} className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-3">
-        {isLoading ? (
-          <><LoadingCard /><LoadingCard /></>
-        ) : hasError ? (
-          <ErrorBox message="Không tải được Bảng tin." onRetry={() => setRetry((attempt) => attempt + 1)} />
-        ) : posts.length === 0 ? (
-          <div className="card px-5 py-10 text-center">
-            <MessageCircle className="mx-auto mb-3 h-8 w-8 text-ui-textMuted" aria-hidden="true" />
-            <p className="font-semibold text-ui-text">Bảng tin chưa có bài viết.</p>
-            <p className="mt-1 text-sm text-ui-textMuted">Hãy chia sẻ buổi tập đầu tiên của bạn.</p>
-          </div>
-        ) : (
-          posts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onRemoved={(id) => setPosts((current) => current.filter((item) => item.id !== id))}
-            />
-          ))
+      <section aria-label="Bài viết trên Bảng tin" className="min-w-0 lg:col-start-1 lg:row-start-3">
+        {isCheckingSession ? <LoadingCard /> : (
+          <Feed key={`${user?.id ?? "guest"}-${revision}`} cacheHome
+            emptyText="Bảng tin chưa có bài viết. Hãy chia sẻ buổi tập đầu tiên của bạn." />
         )}
       </section>
 
@@ -112,7 +68,7 @@ export default function FeedPage() {
         <CreatePostModal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
-          onPostCreated={(post) => setPosts((current) => [post, ...current.filter((item) => item.id !== post.id)])}
+          onPostCreated={() => setRevision((value) => value + 1)}
         />
       )}
     </div>

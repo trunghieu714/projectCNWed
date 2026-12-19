@@ -208,8 +208,8 @@ export default function SubmissionResultPage() {
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         defaultSubmissionId={submission.id}
-        onPostCreated={() => {
-          router.push("/feed");
+        onPostCreated={(post) => {
+          router.push(post.internal_course_id ? `/courses/${post.internal_course_id}` : "/feed");
         }}
       />
     </div>

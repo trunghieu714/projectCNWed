@@ -1,4 +1,4 @@
-"""Lưu trữ & xử lý file media: kiểm tra định dạng / dung lượng / thời lượng, ghép 2 góc quay, thumbnail."""
+"""Lưu trữ & xử lý file media: kiểm tra định dạng / dung lượng / khả năng đọc, ghép 2 góc quay, thumbnail."""
 import os
 import shutil
 import uuid
@@ -38,29 +38,18 @@ def _upload_size(upload) -> int:
     f.seek(0)
     return size
 
-def probe_duration(path: str) -> Optional[float]:
-    """Thời lượng video (giây) qua OpenCV; None nếu không đọc được."""
+def is_readable_video(path: str) -> bool:
+    import cv2
+    cap = cv2.VideoCapture(path)
     try:
-        import cv2
-        cap = cv2.VideoCapture(path)
-        if not cap.isOpened():
-            return None
-        fps = cap.get(cv2.CAP_PROP_FPS) or 0
-        frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
-        duration = frames / fps if fps > 0 and frames > 0 else 0.0
-        if duration <= 0:  # webm/mkv đôi khi không có số frame -> nhảy tới cuối file
-            cap.set(cv2.CAP_PROP_POS_AVI_RATIO, 1)
-            duration = (cap.get(cv2.CAP_PROP_POS_MSEC) or 0) / 1000.0
+        return cap.isOpened() and cap.read()[0]
+    except cv2.error:
+        return False
+    finally:
         cap.release()
-        return duration if duration > 0 else None
-    except Exception:
-        return None
 
-def save_video_upload(upload, prefix: str, min_seconds: Optional[float] = None) -> str:
-    """
-    Lưu video upload -> URL. Mã lỗi theo đặc tả:
-    1006 dung lượng quá lớn, 1007 upload thất bại / sai định dạng, 1004 thời lượng quá ngắn.
-    """
+def save_video_upload(upload, prefix: str) -> str:
+    """Lưu video nếu đúng định dạng, trong giới hạn dung lượng và đọc được khung hình."""
     filename = upload.filename or ""
     ext = os.path.splitext(filename)[1].lower()
     if ext not in settings.allowed_extension_list:
@@ -73,14 +62,9 @@ def save_video_upload(upload, prefix: str, min_seconds: Optional[float] = None) 
     with open(path, "wb") as out:
         shutil.copyfileobj(upload.file, out)
 
-    limit = settings.MIN_VIDEO_SECONDS if min_seconds is None else min_seconds
-    duration = probe_duration(path)
-    if duration is None:
+    if not is_readable_video(path):
         os.remove(path)
         raise ApiError("1007", "Không đọc được file video. Vui lòng chọn video khác.")
-    if duration + 0.05 < limit:
-        os.remove(path)
-        raise ApiError("1004", f"Thời lượng video quá ngắn ({duration:.1f}s). Tối thiểu {limit:.0f} giây.")
 
     ensure_web_compatible_video(path)
     return to_url(path)

@@ -22,6 +22,16 @@ interface PostCardProps {
 const PREVIEW_CHARS = 280;
 const REPORT_SUBJECTS = ["Nội dung không phù hợp", "Spam", "Bạo lực", "Thông tin sai sự thật", "Khác"];
 
+function PostVideo({ url, label, poster }: { url: string; label: string; poster?: string | null }) {
+  return (
+    <div className="relative mx-auto aspect-square w-full max-w-[min(28rem,65svh)] overflow-hidden rounded-lg bg-black">
+      <video src={mediaUrl(url)} poster={poster ? mediaUrl(poster) : undefined}
+        aria-label={label} controls playsInline preload="metadata"
+        className="absolute inset-0 h-full w-full object-contain" />
+    </div>
+  );
+}
+
 export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved }) => {
   const router = useRouter();
   const { isAuthenticated, tokenData, openAuth } = useAuth();
@@ -237,33 +247,47 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
       </div>
 
       {/* Nội dung bài đăng (kèm hashtag) - "Xem thêm" mở rộng, không thu gọn lại (Slide 30) */}
-      <p className="text-sm text-ui-text leading-relaxed mb-4 whitespace-pre-line break-words">
+      {content && <p className="text-sm text-ui-text leading-relaxed mb-4 whitespace-pre-line break-words">
         {isLong && !expanded ? content.slice(0, PREVIEW_CHARS) + "…" : content}
         {isLong && !expanded && (
           <button onClick={() => setExpanded(true)} className="ml-1 text-xs font-semibold text-ui-accent hover:underline">Xem thêm</button>
         )}
-      </p>
+      </p>}
+
+      {!!post.image_urls?.length && (
+        <div className={`mb-4 grid gap-2 ${post.image_urls.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+          {post.image_urls.map((url, index) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={url} src={mediaUrl(url)} loading="lazy" alt={`Ảnh bài viết ${index + 1}`}
+              className="max-h-[480px] w-full rounded-xl border border-ui-divider bg-ui-subtle object-contain" />
+          ))}
+        </div>
+      )}
 
       {/* Video đính kèm (góc trái / phải, video ghép nếu có) */}
-      {(post.video_left_url || post.video_right_url) && (
+      {(post.video_fused_url || post.video_left_url || post.video_right_url) && (
         <div className="mb-4 space-y-2 bg-ui-subtle p-2 rounded-xl border border-ui-divider">
           {post.video_fused_url && (
             <div className="bg-ui-card rounded-lg p-2 border border-ui-divider">
               <p className="text-[11px] font-semibold text-ui-textSecondary mb-1 flex items-center gap-1"><Video className="w-3.5 h-3.5 text-ui-green" /> Video ghép 2 góc quay</p>
-              <video src={mediaUrl(post.video_fused_url)} controls preload="metadata" className="w-full rounded-md bg-black" />
+              <PostVideo url={post.video_fused_url} label="Video ghép hai góc quay" />
             </div>
           )}
-          <div className={`grid gap-2 ${post.video_left_url && post.video_right_url ? "grid-cols-2" : "grid-cols-1"}`}>
+          <div className={`grid grid-cols-1 gap-2 ${post.video_left_url && post.video_right_url ? "sm:grid-cols-2" : ""}`}>
             {post.video_left_url && (
               <div className="bg-ui-card rounded-lg p-2 text-center border border-ui-divider">
-                <p className="text-[11px] font-semibold text-ui-textSecondary mb-1 flex items-center justify-center gap-1"><Video className="w-3.5 h-3.5 text-ui-accent" /> Góc Quay Trái</p>
-                <video src={mediaUrl(post.video_left_url)} poster={post.thumbnail_url ? mediaUrl(post.thumbnail_url) : undefined} controls preload="metadata" className="w-full rounded-md bg-black" />
+                <p className="text-[11px] font-semibold text-ui-textSecondary mb-1 flex items-center justify-center gap-1">
+                  <Video className="w-3.5 h-3.5 text-ui-accent" />
+                  {post.is_exercise || post.submission_id || post.video_right_url ? "Góc Quay Trái" : "Video"}
+                </p>
+                <PostVideo url={post.video_left_url} poster={post.thumbnail_url}
+                  label={post.is_exercise || post.submission_id || post.video_right_url ? "Video góc quay trái" : "Video bài viết"} />
               </div>
             )}
             {post.video_right_url && (
               <div className="bg-ui-card rounded-lg p-2 text-center border border-ui-divider">
                 <p className="text-[11px] font-semibold text-ui-textSecondary mb-1 flex items-center justify-center gap-1"><Video className="w-3.5 h-3.5 text-indigo-700" /> Góc Quay Phải</p>
-                <video src={mediaUrl(post.video_right_url)} controls preload="metadata" className="w-full rounded-md bg-black" />
+                <PostVideo url={post.video_right_url} label="Video góc quay phải" />
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from ..models.entities import SocialPost, User, Submission, Comment
+from ..models.entities import SocialPost, User, Submission, Comment, PostImage
 
 class SocialRepository:
     """
@@ -64,7 +64,8 @@ class SocialRepository:
         video_right_url: Optional[str] = None,
         video_fused_url: Optional[str] = None,
         device_master: Optional[str] = None,
-        device_slave: Optional[str] = None
+        device_slave: Optional[str] = None,
+        image_urls: Optional[List[str]] = None
     ) -> SocialPost:
         post = SocialPost(
             user_id=user_id,
@@ -77,11 +78,11 @@ class SocialRepository:
             video_fused_url=video_fused_url,
             device_master=device_master,
             device_slave=device_slave,
-            likes_count=0
+            likes_count=0,
+            images=[PostImage(url=url) for url in image_urls or []],
         )
         self.db.add(post)
         self.db.commit()
-        self.db.refresh(post)
         return post
 
     def edit(

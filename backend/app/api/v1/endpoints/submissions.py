@@ -1,19 +1,31 @@
-import os
-import shutil
 from typing import List, Literal
 from fastapi import APIRouter, Depends, UploadFile, Form, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from ....core.database import get_db
-from ....core.config import settings
 from ....services.video_service import save_video_upload
 from ....services.submission_service import SubmissionService
+from ....services.relationship_service import CourseService
 from ....services.pose_preview import pose_preview_path
 from ....schemas.submission import SubmissionResponse
-from ....models.entities import User, UserRole
+from ....models.entities import Exercise, Submission, User, UserRole
 from ...deps import get_current_user, validate_video_file
 
 router = APIRouter()
+
+
+def _get_viewable_submission(db: Session, submission_id: int, user: User) -> Submission:
+    submission = SubmissionService(db).get_submission_detail(submission_id)
+    if submission is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp.")
+    teacher_id = submission.exercise.created_by if submission.exercise else None
+    if user.role != UserRole.ADMIN and user.id not in (submission.student_id, teacher_id):
+        raise HTTPException(status_code=403, detail="Bạn không có quyền xem bài nộp này.")
+    if (submission.exercise and submission.exercise.course_id is not None
+            and submission.exercise.course_id not in CourseService(db).accessible_ids(user)):
+        raise HTTPException(status_code=403, detail="Bài nộp này thuộc lớp mà bạn không còn quyền truy cập.")
+    return submission
+
 
 @router.post("/submit", response_model=SubmissionResponse, status_code=status.HTTP_202_ACCEPTED)
 async def submit_video(
@@ -28,6 +40,11 @@ async def submit_video(
     2. Xác thực định dạng và dung lượng video
     3. Đẩy sang Celery Worker xử lý bất đồng bộ
     """
+    exercise = db.get(Exercise, exercise_id)
+    if exercise is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài tập.")
+    if exercise.course_id not in CourseService(db).accessible_ids(current_user):
+        raise HTTPException(status_code=403, detail="Bạn cần được duyệt vào lớp để nộp bài.")
     normalized_video_path = save_video_upload(file, f"user_{current_user.id}_ex_{exercise_id}")
 
     service = SubmissionService(db)
@@ -52,11 +69,7 @@ def get_submission(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    service = SubmissionService(db)
-    sub = service.get_submission_detail(submission_id)
-    if not sub:
-        raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp.")
-    return sub
+    return _get_viewable_submission(db, submission_id, current_user)
 
 @router.get("/exercise/{exercise_id}", response_model=List[SubmissionResponse])
 def get_exercise_submissions(
@@ -65,8 +78,12 @@ def get_exercise_submissions(
     db: Session = Depends(get_db)
 ):
     """Lấy danh sách các bài nộp của học viên cho bài tập cụ thể (phục vụ HLV theo dõi)."""
-    service = SubmissionService(db)
-    return service.get_exercise_submissions(exercise_id)
+    exercise = db.get(Exercise, exercise_id)
+    if exercise is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài tập.")
+    if current_user.role != UserRole.ADMIN and current_user.id != exercise.created_by:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền xem danh sách bài nộp của bài tập này.")
+    return SubmissionService(db).get_exercise_submissions(exercise_id)
 
 
 @router.get("/{submission_id}/pose-preview/{angle}")
@@ -76,12 +93,7 @@ def get_pose_preview(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    sub = SubmissionService(db).get_submission_detail(submission_id)
-    if not sub:
-        raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp.")
-    teacher_id = sub.exercise.created_by if sub.exercise else None
-    if current_user.role != UserRole.ADMIN and current_user.id not in (sub.student_id, teacher_id):
-        raise HTTPException(status_code=403, detail="Bạn không có quyền xem video phân tích này.")
+    sub = _get_viewable_submission(db, submission_id, current_user)
     path = pose_preview_path(sub.id, int(angle))
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Chưa có video phân tích.")

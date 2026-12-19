@@ -9,6 +9,7 @@ export interface Course {
   created_at: string;
   teacher?: PostAuthor;
   students_count?: number;
+  can_access: boolean;
 }
 
 export interface CourseMember {

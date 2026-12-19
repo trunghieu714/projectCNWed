@@ -1,4 +1,4 @@
-import random
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, Optional
@@ -33,7 +33,7 @@ class AuthService:
     # Mã xác thực (lưu DB, không gửi SMS thật - Slide 28 tuần 2)
     # ------------------------------------------------------------------------------------------
     def _issue_code(self, phone: str) -> str:
-        code = f"{random.randint(0, 999999):06d}"
+        code = f"{secrets.randbelow(1000000):06d}"
         self.db.query(VerifyCode).filter(VerifyCode.phonenumber == phone).delete()
         self.db.add(VerifyCode(phonenumber=phone, code=code))
         self.db.commit()
@@ -86,7 +86,7 @@ class AuthService:
             raise ApiError(ErrorCodes.PARAMETER_VALUE_INVALID, err)
         user_role = parse_role(role)
         existing = self.repo.get_by_phone(phone)
-        if existing and existing.is_active:
+        if existing and (existing.is_active or not self.db.query(VerifyCode).filter_by(phonenumber=phone).first()):
             raise ApiError(ErrorCodes.USER_EXISTED, "Số điện thoại này đã được đăng ký tài khoản.")
         if existing:
             # Đăng ký lại khi chưa xác thực: cập nhật mật khẩu / vai trò
@@ -95,7 +95,7 @@ class AuthService:
             user = existing
             self.db.commit()
         else:
-            user = self.repo.create(username=f"user_{phone}", phonenumber=phone, password=pwd, role=user_role)
+            user = self.repo.create(username=f"user_{uuid.uuid4().hex[:12]}", phonenumber=phone, password=pwd, role=user_role)
             user.is_active = False  # chỉ kích hoạt sau check_verify_code
             user.device_uuid = device_uuid
             self.db.commit()
@@ -116,7 +116,9 @@ class AuthService:
         if user.is_active:
             raise ApiError(ErrorCodes.USER_EXISTED, "Tài khoản đã được xác thực trước đó.")
         last = self.db.query(VerifyCode).filter(VerifyCode.phonenumber == phone).first()
-        if last and last.created_at:
+        if not last:
+            raise ApiError(ErrorCodes.USER_NOT_VALIDATED, "Tài khoản không chờ xác thực.", 403)
+        if last.created_at:
             created = last.created_at if last.created_at.tzinfo else last.created_at.replace(tzinfo=timezone.utc)
             if datetime.now(timezone.utc) - created < timedelta(seconds=VERIFY_CODE_COOLDOWN_SECONDS):
                 raise ApiError(ErrorCodes.ACTION_DONE_PREVIOUSLY, f"Vui lòng đợi {VERIFY_CODE_COOLDOWN_SECONDS} giây trước khi lấy mã mới.")
@@ -145,7 +147,7 @@ class AuthService:
         token = self._new_session_token(user)
         return {
             "code": ErrorCodes.OK, "message": "Xác nhận mã thành công.",
-            "data": {"token": token, "id": user.id, "phonenumber": user.phonenumber, "active": 1, "role": user.role.value},
+            "data": {"token": token, "id": user.id, "username": user.username, "phonenumber": user.phonenumber, "active": 1, "role": user.role.value},
         }
 
     def change_info_after_signup(self, user_id: int, info_in: ChangeInfoAfterSignupRequest) -> Dict[str, Any]:

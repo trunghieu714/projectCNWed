@@ -40,6 +40,7 @@ export interface SpecPost {
   comment: number;
   is_liked: boolean;
   video: VideoItem[];
+  image_urls?: string[];
   video_left_url?: string | null;
   video_right_url?: string | null;
   video_fused_url?: string | null;
@@ -47,6 +48,7 @@ export interface SpecPost {
   author: UserBrief;
   lecturer?: UserBrief | null;
   course_id?: number | null;
+  internal_course_id?: number | null;
   exercise_id?: number | null;
   is_exercise: boolean;
   submission_id?: number | null;

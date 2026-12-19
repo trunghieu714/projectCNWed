@@ -178,6 +178,14 @@ class SocialPost(Base):
     comments = relationship("Comment", back_populates="post", cascade="all, delete-orphan")
     likes = relationship("PostLike", cascade="all, delete-orphan")
     reports = relationship("PostReport", cascade="all, delete-orphan")
+    images = relationship("PostImage", order_by="PostImage.id", cascade="all, delete-orphan")
+
+class PostImage(Base):
+    __tablename__ = "post_images"
+
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey("social_posts.id"), nullable=False, index=True)
+    url = Column(String(255), nullable=False, unique=True)
 
 class Comment(Base):
     """

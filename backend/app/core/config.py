@@ -45,8 +45,6 @@ class Settings(BaseSettings):
     COACH_SAMPLES_DIR: str = "storage/coach_samples"
     POSE_CACHE_DIR: str = "storage/pose_cache"
     AVATAR_DIR: str = "storage/avatars"
-    # Slide 25 & 29: video tối thiểu 10 giây
-    MIN_VIDEO_SECONDS: float = 10.0
     # Slide 24 & 25: bài viết và bình luận tối đa 500 từ
     MAX_WORDS: int = 500
     MAX_AVATAR_SIZE_MB: int = 5
@@ -55,7 +53,7 @@ class Settings(BaseSettings):
     # AI Pipeline
     AI_FAST_DEMO: bool = False
     # mock | precomputed | yolo | remote | tcpformer  (có thể ghép fallback: "precomputed,yolo,mock")
-    AI_ESTIMATOR_TYPE: str = "precomputed,mock"
+    AI_ESTIMATOR_TYPE: str = "remote"
     # pa_mpjpe_dtw (chuẩn code mẫu của GV) | dtw (góc khớp)
     AI_SCORER_TYPE: str = "pa_mpjpe_dtw"
     AI_VISUALIZER_TYPE: str = "fused_video"
@@ -64,6 +62,7 @@ class Settings(BaseSettings):
     # URL server AI (Colab / máy có GPU chạy WHAM/GVHMR) - FAQ Q5
     AI_REMOTE_URL: Optional[str] = None
     AI_REMOTE_TIMEOUT: int = 900
+    AI_REMOTE_MAX_EDGE: int = 0  # 0 giữ độ phân giải nguồn
     # Khóa gửi kèm header X-API-Key tới pose server (trùng POSE_SERVER_KEY in ra ở notebook Colab)
     AI_REMOTE_API_KEY: Optional[str] = None
     # Chu kỳ hỏi trạng thái job (giây); GVHMR chạy vài phút, vượt giới hạn 100s/request của Cloudflare tunnel

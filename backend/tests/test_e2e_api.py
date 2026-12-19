@@ -3,10 +3,12 @@ import os
 import io
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from main import app
 from app.core.database import Base, SessionLocal, engine, init_db
+from app.core.security import create_access_token
 from app.core.text_rules import PASSWORD_INVALID_MSG
-from app.models.entities import UserRole
+from app.models.entities import Course, CourseMember, EnrollmentStatus, Exercise, SocialPost, Submission, UserRole
 from app.repositories.user_repository import UserRepository
 
 client = TestClient(app)
@@ -47,6 +49,150 @@ def test_login_accepts_existing_password_with_symbol():
         "password": "Legacy123!",
     })
     assert response.status_code == 200
+
+def test_rest_comment_uses_post_id_from_url():
+    with SessionLocal() as db:
+        user = UserRepository(db).create(username="rest_comment_author", password="Abc123")
+        post = SocialPost(user_id=user.id, content="Bài kiểm thử bình luận")
+        db.add(post)
+        db.commit()
+        post_id = post.id
+        headers = {"Authorization": f"Bearer {create_access_token(user.id, user.role.value)}"}
+
+    url = f"/api/v1/posts/{post_id}/comments"
+    created = client.post(url, headers=headers, json={"content": "Bình luận từ web"})
+    assert created.status_code == 201
+    comment = created.json()["data"]
+    assert (comment["post_id"], comment["content"]) == (post_id, "Bình luận từ web")
+
+    legacy = client.post(url, headers=headers, json={"post_id": post_id, "content": "Bình luận từ client cũ"})
+    assert legacy.status_code == 201
+    stored = client.get(url, headers=headers).json()["data"]
+    assert [item["id"] for item in stored] == [comment["id"], legacy.json()["data"]["id"]]
+
+def test_private_class_board_is_separate_from_public_feed():
+    with SessionLocal() as db:
+        repo = UserRepository(db)
+        teacher = repo.create(username="private_board_teacher", role=UserRole.COACH, password="Abc123")
+        approved = repo.create(username="private_board_member", password="Abc123")
+        pending = repo.create(username="private_board_pending", password="Abc123")
+        course = Course(title="Lớp kiểm thử riêng tư", teacher_id=teacher.id)
+        db.add(course)
+        db.flush()
+        course_id = course.id
+        db.add_all([
+            CourseMember(course_id=course_id, student_id=approved.id, status=EnrollmentStatus.APPROVED),
+            CourseMember(course_id=course_id, student_id=pending.id, status=EnrollmentStatus.PENDING),
+        ])
+        db.commit()
+        headers = {
+            user.username: {"Authorization": f"Bearer {create_access_token(user.id, user.role.value)}"}
+            for user in (teacher, approved, pending)
+        }
+    member = headers["private_board_member"]
+    waiting = headers["private_board_pending"]
+    board = f"/api/v1/courses/{course_id}/feed"
+    assert client.get(board).status_code == 401
+    assert client.get(board, headers=waiting).status_code == 403
+    payload = {"content": "Tin lớp riêng", "course_id": course_id}
+    assert client.post("/api/v1/posts/", headers=waiting, json=payload).status_code == 403
+    created = client.post("/api/v1/posts/", headers=member, json=payload)
+    assert created.status_code == 201
+    post_id = created.json()["id"]
+    assert any(post["id"] == post_id for post in client.get(board, headers=member).json())
+    assert all(post["id"] != post_id for post in client.get("/api/v1/posts/", headers=member).json())
+    assert client.post("/api/get_post", data={"id": post_id}).status_code == 401
+    assert client.post(f"/api/v1/posts/{post_id}/like", headers=waiting).status_code == 403
+
+    photo = io.BytesIO()
+    Image.new("RGB", (16, 16), "teal").save(photo, format="PNG")
+    media = client.post("/api/v1/posts/media", headers=member, data={"course_id": course_id},
+                        files={"images": ("class.png", photo.getvalue(), "image/png")})
+    assert media.status_code == 201
+    private_url, = media.json()["image_urls"]
+    assert client.get(private_url, headers=member).content == photo.getvalue()
+    assert client.get(private_url, headers=waiting).status_code == 403
+    assert client.get(private_url).status_code == 401
+
+def test_guests_cannot_read_app_content():
+    guest = TestClient(app)
+    for path in ("posts/", "posts/1/comments", "exercises/", "exercises/1", "courses/", "courses/1"):
+        assert guest.get(f"/api/v1/{path}").status_code == 401
+    for name in ("get_post", "get_list_posts", "get_comment", "search", "get_user_info",
+                 "get_list_courses", "get_list_students", "check_new_item"):
+        for prefix in ("api", "it4788"):
+            assert guest.post(f"/{prefix}/{name}", data={"id": 1, "user_id": 1, "keyword": "abc"}).status_code == 401
+
+
+def test_feed_post_accepts_images_and_video_without_caption():
+    with SessionLocal() as db:
+        user = UserRepository(db).create(username="media_post_coach", role=UserRole.COACH, password="Abc123")
+        headers = {"Authorization": f"Bearer {create_access_token(user.id, user.role.value)}"}
+    photo = io.BytesIO()
+    Image.new("RGB", (16, 16), "teal").save(photo, format="PNG")
+    response = client.post("/api/v1/posts/media", headers=headers, files=[
+        ("images", ("first.png", photo.getvalue(), "image/png")),
+        ("images", ("second.png", photo.getvalue(), "image/png")),
+        ("video", ("clip.mp4", make_video_bytes(seed=3), "video/mp4")),
+    ])
+    assert response.status_code == 201, response.text
+    post = response.json()
+    assert post["content"] == "" and not post["is_exercise"]
+    assert post["internal_course_id"] is None and len(post["image_urls"]) == 2
+    assert client.get(post["video_left_url"], headers={**headers, "Range": "bytes=0-31"}).status_code == 206
+    assert client.get(post["image_urls"][0]).status_code == 401
+    assert client.get(post["video_left_url"]).status_code == 401
+    assert client.get(post["image_urls"][0], headers=headers).content == photo.getvalue()
+    assert any(item["id"] == post["id"] and item["image_urls"] == post["image_urls"]
+               for item in client.get("/api/v1/posts/", headers=headers).json())
+
+def test_rest_submission_access_is_limited_to_owner_teacher_and_admin(tmp_path, monkeypatch):
+    with SessionLocal() as db:
+        repo = UserRepository(db)
+        roles = {
+            "owner": UserRole.STUDENT,
+            "teacher": UserRole.COACH,
+            "admin": UserRole.ADMIN,
+            "other_student": UserRole.STUDENT,
+            "other_coach": UserRole.COACH,
+        }
+        users = {name: repo.create(username=f"rest_submission_{name}", role=role, password="Abc123")
+                 for name, role in roles.items()}
+        exercise = Exercise(title="Bài kiểm thử phân quyền", category="general",
+                            coach_video_url="/storage/coach.mp4", created_by=users["teacher"].id)
+        submission = Submission(exercise=exercise, student_id=users["owner"].id,
+                                student_video_url="/storage/student.mp4")
+        db.add(submission)
+        db.commit()
+        exercise_id, submission_id = exercise.id, submission.id
+        headers = {name: {"Authorization": f"Bearer {create_access_token(user.id, user.role.value)}"}
+                   for name, user in users.items()}
+
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "POSE_PREVIEW_DIR", str(tmp_path))
+    preview = tmp_path / str(submission_id) / "video-1.mp4"
+    preview.parent.mkdir()
+    preview.write_bytes(b"preview fixture")
+
+    detail_url = f"/api/v1/submissions/{submission_id}"
+    preview_url = f"{detail_url}/pose-preview/1"
+    exercise_url = f"/api/v1/submissions/exercise/{exercise_id}"
+    history_url = "/api/v1/submissions/my-history"
+    for user in ("owner", "teacher", "admin"):
+        assert client.get(detail_url, headers=headers[user]).json()["id"] == submission_id
+        assert client.get(preview_url, headers=headers[user]).content == b"preview fixture"
+    for user in ("teacher", "admin"):
+        assert [row["id"] for row in client.get(exercise_url, headers=headers[user]).json()] == [submission_id]
+    assert [row["id"] for row in client.get(history_url, headers=headers["owner"]).json()] == [submission_id]
+    assert client.get(history_url, headers=headers["other_student"]).json() == []
+    for user in ("other_student", "other_coach"):
+        assert client.get(detail_url, headers=headers[user]).status_code == 403
+        assert client.get(preview_url, headers=headers[user]).status_code == 403
+    for user in ("owner", "other_student", "other_coach"):
+        assert client.get(exercise_url, headers=headers[user]).status_code == 403
+    for url in (detail_url, preview_url, exercise_url):
+        assert client.get(url).status_code == 401
+    assert client.get("/api/v1/submissions/-1", headers=headers["owner"]).status_code == 404
 
 def test_full_api_workflow():
     # 1. Test Root Endpoint
@@ -95,11 +241,11 @@ def test_full_api_workflow():
     )
     assert res_create_ex.status_code == 201
     exercise_id = res_create_ex.json()["id"]
+    course_id = res_create_ex.json()["course_id"]
 
-    # 6. Lấy danh sách bài tập (Public API)
+    # 6. Bài tập của lớp không xuất hiện với khách.
     res_ex_list = client.get("/api/v1/exercises/")
-    assert res_ex_list.status_code == 200
-    assert any(ex["id"] == exercise_id for ex in res_ex_list.json())
+    assert res_ex_list.status_code == 401
 
     # 7. Đăng ký & Đăng nhập tài khoản Học viên (Student)
     student_payload = {
@@ -117,6 +263,23 @@ def test_full_api_workflow():
     assert res_login_student.status_code == 200
     student_token = res_login_student.json()["access_token"]
     student_headers = {"Authorization": f"Bearer {student_token}"}
+    assert client.get(f"/api/v1/exercises/{exercise_id}", headers=student_headers).status_code == 403
+    assert client.post(f"/api/v1/courses/{course_id}/enroll", headers=student_headers).status_code == 200
+    assert client.get(f"/api/v1/courses/{course_id}/feed", headers=student_headers).status_code == 403
+    assert client.get(f"/api/v1/exercises/{exercise_id}", headers=student_headers).status_code == 403
+    assert client.get("/api/v1/auth/me", headers=student_headers).status_code == 200
+    student_id = res_login_student.json()["user_id"]
+    assert client.post("/api/set_approve_enrollment", data={
+        "token": coach_token, "user_id": str(student_id), "is_accept": "1",
+    }).json()["code"] == "1000"
+    assert client.get(f"/api/v1/exercises/{exercise_id}", headers=student_headers).status_code == 200
+
+    media_url = res_create_ex.json()["coach_video_url"]
+    client.cookies.clear()
+    assert client.get(media_url).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=student_headers).status_code == 200
+    assert client.get(media_url, headers={"Range": "bytes=0-31"}).status_code == 206
+    client.cookies.clear()
 
     # 8. Học viên nộp video bài tập để chấm điểm
     student_video_content = make_video_bytes(seed=2)
@@ -150,9 +313,12 @@ def test_full_api_workflow():
     post_id = res_post.json()["id"]
 
     # 11. Xem Bản Tin Cộng Đồng
-    res_feed = client.get("/api/v1/posts/")
+    res_feed = client.get("/api/v1/posts/", headers=student_headers)
     assert res_feed.status_code == 200
-    assert any(p["id"] == post_id for p in res_feed.json())
+    assert all(p["id"] != post_id for p in res_feed.json())
+    class_feed = client.get(f"/api/v1/courses/{course_id}/feed", headers=student_headers)
+    assert any(p["id"] == post_id for p in class_feed.json())
+    assert client.get(f"/api/v1/posts/{post_id}/comments").status_code == 401
 
     # 12. Thả tim bài viết
     res_like = client.post(f"/api/v1/posts/{post_id}/like", headers=coach_headers)

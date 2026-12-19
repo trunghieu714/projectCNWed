@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { isAxiosError } from "axios";
 import { ArrowLeft, Play, UploadCloud, Shield, CheckCircle2, User, Clock, AlertCircle, Award, Users, ChevronRight, Activity } from "lucide-react";
 import { Exercise } from "../../../types/exercise";
 import { SubmissionResponse } from "../../../types/submission";
@@ -15,43 +16,48 @@ export default function ExerciseDetailPage() {
   const params = useParams();
   const router = useRouter();
   const exerciseId = Number(params?.id);
-  const { user, isCoach, isAuthenticated, openAuth } = useAuth();
+  const { user, isCoach, isAuthenticated, isLoading: isCheckingSession, openAuth, session } = useAuth();
 
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionResponse[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isUploadOpen, setIsUploadOpen] = useState<boolean>(false);
+  const [denied, setDenied] = useState(false);
 
   useEffect(() => {
-    if (!exerciseId) return;
+    if (!exerciseId || isCheckingSession) return;
+    let active = true;
     setIsLoading(true);
+    setDenied(false);
+    setExercise(null);
 
     // 1. Lấy thông tin bài tập
     exerciseService
       .getExerciseById(exerciseId)
       .then((data) => {
-        setExercise(data);
+        if (active) setExercise(data);
       })
-      .catch(() => {
-        setExercise(null);
+      .catch((error: unknown) => {
+        if (active) setDenied(isAxiosError(error) && error.response?.status === 403);
       })
-      .finally(() => setIsLoading(false));
+      .finally(() => { if (active) setIsLoading(false); });
 
     // 2. Tải danh sách bài nộp theo vai trò
     if (isCoach) {
       submissionService
         .getExerciseSubmissions(exerciseId)
-        .then((subs) => setSubmissions(subs))
-        .catch(() => setSubmissions([]));
+        .then((subs) => { if (active) setSubmissions(subs); })
+        .catch(() => { if (active) setSubmissions([]); });
     } else if (isAuthenticated) {
       submissionService
         .getMyHistory()
-        .then((subs) => setSubmissions(subs.filter((s) => s.exercise_id === exerciseId)))
-        .catch(() => setSubmissions([]));
+        .then((subs) => { if (active) setSubmissions(subs.filter((s) => s.exercise_id === exerciseId)); })
+        .catch(() => { if (active) setSubmissions([]); });
     } else {
       setSubmissions([]);
     }
-  }, [exerciseId, isCoach, isAuthenticated]);
+    return () => { active = false; };
+  }, [exerciseId, isCoach, isAuthenticated, isCheckingSession, session?.user_id]);
 
   if (isLoading) {
     return (
@@ -64,7 +70,8 @@ export default function ExerciseDetailPage() {
   if (!exercise) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-16 text-center text-ui-textMuted">
-        Không tìm thấy bài tập yêu cầu.
+        <p>{denied ? "Bạn cần được duyệt vào lớp để xem bài tập." : "Không tìm thấy bài tập yêu cầu."}</p>
+        {denied && <Link href="/courses" className="btn-secondary mt-4">Xem danh sách lớp</Link>}
       </div>
     );
   }
@@ -73,7 +80,7 @@ export default function ExerciseDetailPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Nút Quay lại */}
       <Link
-        href="/exercises"
+        href={exercise.course_id ? `/courses/${exercise.course_id}?tab=exercises` : "/exercises"}
         className="inline-flex items-center gap-2 text-xs font-semibold text-ui-textMuted hover:text-ui-text transition"
       >
         <ArrowLeft className="w-4 h-4" />

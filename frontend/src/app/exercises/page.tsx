@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { Dumbbell, Search, Filter, Plus, Shield, Flame, Sparkles, Award } from "lucide-react";
 import { Exercise } from "../../types/exercise";
 import { exerciseService } from "../../services/apiClient";
@@ -10,7 +11,7 @@ import { CreateExerciseModal } from "../../components/exercise/CreateExerciseMod
 import { useAuth } from "../../hooks/useAuth";
 
 export default function ExercisesPage() {
-  const { isCoach, isAuthenticated, openAuth } = useAuth();
+  const { isCoach, isAuthenticated, isLoading: isCheckingSession, openAuth, session } = useAuth();
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -41,8 +42,8 @@ export default function ExercisesPage() {
   };
 
   useEffect(() => {
-    fetchExercises();
-  }, [selectedCategory]);
+    if (!isCheckingSession) fetchExercises();
+  }, [selectedCategory, isCheckingSession, session?.user_id]);
 
   const filteredExercises = exercises.filter((ex) =>
     ex.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -121,11 +122,13 @@ export default function ExercisesPage() {
             <div key={n} className="bg-ui-card rounded-2xl border border-ui-divider p-6 h-60 animate-pulse" />
           ))}
         </div>
-      ) : filteredExercises.length === 0 ? (
+      ) : !isAuthenticated || filteredExercises.length === 0 ? (
         <div className="bg-ui-card rounded-2xl border border-ui-divider p-12 text-center text-ui-textMuted">
           <Dumbbell className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p className="text-sm font-semibold text-ui-textSecondary">Không tìm thấy bài tập nào phù hợp</p>
-          <p className="text-xs text-ui-textMuted mt-1">Hãy thử tìm kiếm với từ khóa khác hoặc chuyển danh mục.</p>
+          <p className="mb-3 text-sm font-semibold text-ui-textSecondary">
+            {searchQuery ? "Không tìm thấy bài tập phù hợp." : "Bài tập hiện ra khi bạn tham gia lớp hoặc phụ trách lớp."}
+          </p>
+          <Link href="/courses" className="btn-secondary">Xem danh sách lớp</Link>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -133,6 +136,7 @@ export default function ExercisesPage() {
             <ExerciseCard
               key={ex.id}
               exercise={ex}
+              onDeleted={(id) => setExercises((items) => items.filter((item) => item.id !== id))}
               onOpenUpload={(item) => {
                 if (!isAuthenticated) return openAuth("Đăng nhập để nộp bài tập.");
                 setSelectedExercise(item);

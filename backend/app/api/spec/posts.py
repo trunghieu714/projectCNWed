@@ -10,6 +10,7 @@ from ...core.errors import ApiError, no_access, ok, param_invalid, param_missing
 from ...models.entities import SocialPost, Submission, UserRole
 from ...services.grading_result import MAX_ZIP_BYTES, REPORT_NAME, SKELETON_NAME, apply_result_zip, ensure_result_zip
 from ...services.post_service import PostService
+from ...services.relationship_service import CourseService
 from ...services.serializers import iso, submission_brief
 from ...services.video_service import to_url
 from .params import Ctx, get_ctx
@@ -50,12 +51,12 @@ def delete_post(ctx: Ctx = Depends(get_ctx)):
 
 @router.post("/get_post")
 def get_post(ctx: Ctx = Depends(get_ctx)):
-    return ok(PostService(ctx.db).get_post(ctx.optional_user, ctx.p.int("id", required=True)))
+    return ok(PostService(ctx.db).get_post(ctx.user, ctx.p.int("id", required=True)))
 
 @router.post("/get_list_posts")
 def get_list_posts(ctx: Ctx = Depends(get_ctx)):
     index, count = ctx.p.page()
-    data = PostService(ctx.db).list_posts(ctx.optional_user, index, count, user_id=ctx.p.int("user_id"),
+    data = PostService(ctx.db).list_posts(ctx.user, index, count, user_id=ctx.p.int("user_id"),
                                           last_id=ctx.p.int("last_id"), only_exercises=ctx.p.flag("only_exercises"))
     if not data["posts"] and index > 0:
         raise ApiError("9994", "Không còn dữ liệu.", 200, data)
@@ -64,12 +65,12 @@ def get_list_posts(ctx: Ctx = Depends(get_ctx)):
 @router.post("/check_new_item")
 @router.post("/check_new_items")
 def check_new_item(ctx: Ctx = Depends(get_ctx)):
-    return ok({"new_items": PostService(ctx.db).check_new_items(ctx.optional_user, ctx.p.int("last_id", default=0))})
+    return ok({"new_items": PostService(ctx.db).check_new_items(ctx.user, ctx.p.int("last_id", default=0))})
 
 @router.post("/get_comment")
 def get_comment(ctx: Ctx = Depends(get_ctx)):
     index, count = ctx.p.page(50)
-    return ok(PostService(ctx.db).get_comments(ctx.optional_user, ctx.p.int("id", required=True), index, count))
+    return ok(PostService(ctx.db).get_comments(ctx.user, ctx.p.int("id", required=True), index, count))
 
 @router.post("/set_comment")
 def set_comment(ctx: Ctx = Depends(get_ctx)):
@@ -95,7 +96,7 @@ def report_post(ctx: Ctx = Depends(get_ctx)):
 @router.post("/search")
 def search(ctx: Ctx = Depends(get_ctx)):
     index, count = ctx.p.page()
-    return ok(PostService(ctx.db).search(ctx.optional_user, ctx.p.str("keyword", required=True, max_len=200),
+    return ok(PostService(ctx.db).search(ctx.user, ctx.p.str("keyword", required=True, max_len=200),
                                          user_id=ctx.p.int("user_id"), index=index, count=count))
 
 @router.post("/get_saved_search")
@@ -119,6 +120,8 @@ def get_submission(ctx: Ctx = Depends(get_ctx)):
     exercise = sub.exercise
     if user.id != sub.student_id and user.role != UserRole.ADMIN and (not exercise or exercise.created_by != user.id):
         raise no_access()
+    if exercise and exercise.course_id is not None and exercise.course_id not in CourseService(ctx.db).accessible_ids(user):
+        raise no_access("Bài nộp này thuộc lớp mà bạn không còn quyền truy cập.")
     data = submission_brief(sub)
     data["detail"] = json.loads(sub.result_json) if sub.result_json else None
     data["coach_video_url"] = exercise.coach_video_url if exercise else None
@@ -134,6 +137,7 @@ def _submission_post(ctx: Ctx) -> SocialPost:
         raise ApiError("9992", "Bài viết không tồn tại.", 404)
     if not post.submission:
         raise param_invalid("Bài viết này không phải bài nộp của học viên.")
+    PostService(ctx.db).require_post_access(post, ctx.user)
     return post
 
 @router.post("/set_grading_result")

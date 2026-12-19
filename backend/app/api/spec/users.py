@@ -28,7 +28,7 @@ def _course_dict(db, course: Course, viewer=None):
 
 @router.post("/get_user_info")
 def get_user_info(ctx: Ctx = Depends(get_ctx)):
-    viewer = ctx.optional_user
+    viewer = ctx.user
     user_id = ctx.p.int("user_id") or (viewer.id if viewer else None)
     if not user_id:
         raise ApiError("1002", "Thiếu tham số user_id.")
@@ -58,7 +58,7 @@ def get_user_info(ctx: Ctx = Depends(get_ctx)):
         "cover_image": user.cover_image, "description": user.description, "height": user.height,
         "url": f"/profile/{user.id}", "created": iso(user.created_at), "status": "active" if user.is_active else "inactive",
         "role": user.role.value, "role_label": role_label(user),
-        "listing": ctx.db.query(SocialPost).filter(SocialPost.user_id == user.id).count(),
+        "listing": ctx.db.query(SocialPost).filter(SocialPost.user_id == user.id, SocialPost.course_id.is_(None)).count(),
         "followed": followed, "is_related": is_related,
         "is_blocked": bool(viewer and rel.has_blocked(viewer.id, user.id)),
         "online": bool(user.session_id),
@@ -120,7 +120,7 @@ def set_block(ctx: Ctx = Depends(get_ctx)):
 @router.post("/get_list_courses")
 def get_list_courses(ctx: Ctx = Depends(get_ctx)):
     index, count = ctx.p.page()
-    viewer = ctx.optional_user
+    viewer = ctx.user
     hidden = RelationshipService(ctx.db).hidden_user_ids(viewer.id if viewer else None)
     q = ctx.db.query(Course)
     if hidden:
@@ -172,7 +172,7 @@ def set_approve_enrollment(ctx: Ctx = Depends(get_ctx)):
 @router.post("/get_list_students")
 def get_list_students(ctx: Ctx = Depends(get_ctx)):
     svc = CourseService(ctx.db)
-    viewer = ctx.optional_user
+    viewer = ctx.user
     course_id = ctx.p.int("course_id") or (viewer.id if viewer and viewer.role == UserRole.COACH else None)
     course = svc.get_by_spec_id(course_id)
     if not course:

@@ -46,7 +46,7 @@ export function Skeleton3DViewer({ url, time }: { url: string; time?: number }) 
   useEffect(() => {
     let alive = true;
     setFailed(false);
-    fetch(mediaUrl(url))
+    fetch(mediaUrl(url), { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d: { sides: Record<string, SkeletonSide> }) => {
         if (!alive) return;

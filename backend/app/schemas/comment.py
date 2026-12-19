@@ -7,7 +7,8 @@ class CommentBase(BaseModel):
     content: str
 
 class CommentCreate(CommentBase):
-    post_id: int
+    # REST lấy bài viết từ đường dẫn. Client cũ vẫn có thể gửi trường này.
+    post_id: Optional[int] = None
 
 class CommentResponse(CommentBase):
     id: int

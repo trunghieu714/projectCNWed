@@ -6,6 +6,8 @@ from ....models.entities import User, UserRole
 from ....schemas.course import CourseCreate, CourseResponse, CourseMemberResponse
 from ....schemas.response import ApiResponse, ErrorCodes
 from ....repositories.course_repository import CourseRepository
+from ....services.post_service import PostService
+from ....services.relationship_service import CourseService
 from ...deps import get_current_user, get_current_coach
 
 router = APIRouter()
@@ -29,7 +31,8 @@ def create_course(
             description=course_in.description,
             max_students=course_in.max_students
         )
-        return ApiResponse(code=ErrorCodes.OK, message="Tạo khóa học thành công.", data=course)
+        data = CourseResponse.model_validate(course).model_copy(update={"can_access": True})
+        return ApiResponse(code=ErrorCodes.OK, message="Tạo khóa học thành công.", data=data)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -40,15 +43,20 @@ def create_course(
 def get_courses(
     skip: int = 0,
     limit: int = 50,
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Lấy danh sách các lớp học trực tuyến."""
     repo = CourseRepository(db)
-    courses = repo.get_all(skip=skip, limit=limit)
+    allowed = CourseService(db).accessible_ids(user)
+    courses = [
+        CourseResponse.model_validate(course).model_copy(update={"can_access": course.id in allowed})
+        for course in repo.get_all(skip=skip, limit=limit)
+    ]
     return ApiResponse(code=ErrorCodes.OK, message="OK", data=courses)
 
 @router.get("/{course_id}", response_model=ApiResponse[CourseResponse])
-def get_course_detail(course_id: int, db: Session = Depends(get_db)):
+def get_course_detail(course_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     repo = CourseRepository(db)
     course = repo.get_by_id(course_id)
     if not course:
@@ -56,7 +64,16 @@ def get_course_detail(course_id: int, db: Session = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": ErrorCodes.PARAMETER_VALUE_INVALID, "message": "Không tìm thấy khóa học."}
         )
-    return ApiResponse(code=ErrorCodes.OK, message="OK", data=course)
+    allowed = course.id in CourseService(db).accessible_ids(user)
+    data = CourseResponse.model_validate(course).model_copy(update={"can_access": allowed})
+    return ApiResponse(code=ErrorCodes.OK, message="OK", data=data)
+
+@router.get("/{course_id}/feed")
+def get_course_feed(
+    course_id: int, skip: int = 0, limit: int = 30,
+    current_user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
+    return PostService(db).list_posts(current_user, index=skip, count=limit, course_id=course_id)["posts"]
 
 @router.post("/{course_id}/enroll", response_model=ApiResponse[CourseMemberResponse])
 def enroll_course(
@@ -65,7 +82,6 @@ def enroll_course(
     db: Session = Depends(get_db)
 ):
     """Học viên gửi yêu cầu tham gia lớp học; giáo viên duyệt qua set_approve_enrollment."""
-    from ....services.relationship_service import CourseService
     repo = CourseRepository(db)
     course = repo.get_by_id(course_id)
     if not course:

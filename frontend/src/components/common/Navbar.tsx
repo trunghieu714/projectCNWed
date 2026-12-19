@@ -1,37 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Dumbbell, Newspaper, LogIn, LogOut, Menu, X, GraduationCap, Plus, Bell, MessageCircle, Search, Settings, Shield } from "lucide-react";
+import { Activity, Dumbbell, Newspaper, LogIn, LogOut, Menu, X, GraduationCap, Plus, Search, Settings, Shield } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
-import { call } from "../../services/api";
 import { CreateExerciseModal } from "../exercise/CreateExerciseModal";
+import { NotificationBell } from "./NotificationBell";
+import { ChatBell } from "./ChatDock";
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const { user, tokenData, isAuthenticated, isCoach, isAdmin, logout, openAuth } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isExerciseModalOpen, setIsExerciseModalOpen] = useState(false);
-  const [badge, setBadge] = useState(0);
-  const [unreadChats, setUnreadChats] = useState(0);
-
-  // Số thông báo / tin nhắn chưa đọc, cập nhật định kỳ
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const poll = () => {
-      call<any>("get_notification", { index: 0, count: 1 }).then((n) => setBadge(n.badge)).catch(() => {});
-      call<any>("get_list_conversation", { index: 0, count: 1 }).then((c) => setUnreadChats(c.numNewMessage)).catch(() => {});
-    };
-    poll();
-    const t = setInterval(poll, 20000);
-    return () => clearInterval(t);
-  }, [isAuthenticated]);
-
   const iconLinks = [
     { href: "/search", label: "Tìm kiếm", icon: Search, count: 0 },
-    { href: "/messages", label: "Tin nhắn", icon: MessageCircle, count: unreadChats },
-    { href: "/notifications", label: "Thông báo", icon: Bell, count: badge },
     { href: "/settings", label: "Cài đặt", icon: Settings, count: 0 },
     ...(isAdmin ? [{ href: "/admin", label: "Quản trị", icon: Shield, count: 0 }] : []),
   ];
@@ -93,6 +77,8 @@ export const Navbar: React.FC = () => {
                 );
               })}
             </div>
+
+            {isAuthenticated && <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0"><ChatBell /><NotificationBell /></div>}
 
             {/* User Auth Section */}
             <div className="hidden md:flex items-center gap-3">

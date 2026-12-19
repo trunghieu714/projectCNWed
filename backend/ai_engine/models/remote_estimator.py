@@ -1,5 +1,8 @@
 import os
+import subprocess
+import tempfile
 import time
+from contextlib import contextmanager
 from typing import Any, Dict, Optional
 import numpy as np
 from ..base.estimator import BasePoseEstimator
@@ -77,6 +80,38 @@ class RemotePoseEstimator(BasePoseEstimator):
         resp.raise_for_status()
         return resp.json()
 
+    @contextmanager
+    def _upload_video_path(self, video_path: str):
+        max_edge = int(self.config.get("remote_max_edge", 0))
+        if max_edge <= 0:
+            yield video_path
+            return
+
+        import cv2
+        capture = cv2.VideoCapture(video_path)
+        try:
+            edge = max(capture.get(cv2.CAP_PROP_FRAME_WIDTH), capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        finally:
+            capture.release()
+        if edge <= max_edge:
+            yield video_path
+            return
+
+        with tempfile.TemporaryDirectory(prefix="gvhmr-upload-") as directory:
+            upload_path = os.path.join(directory, "input.mp4")
+            # Preserve the frame count and timestamps for alignment with the original video.
+            scale = f"scale={max_edge}:{max_edge}:force_original_aspect_ratio=decrease:force_divisible_by=2"
+            try:
+                subprocess.run(
+                    ["ffmpeg", "-nostdin", "-v", "error", "-i", video_path, "-map", "0:v:0",
+                     "-vf", scale, "-fps_mode", "passthrough", "-an",
+                     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", upload_path],
+                    check=True, timeout=60, capture_output=True,
+                )
+            except (OSError, subprocess.SubprocessError) as error:
+                raise PoseNotAvailable("Không thể tạo bản video giảm độ phân giải cho GVHMR.") from error
+            yield upload_path
+
     def extract_poses(self, video_path: str) -> Dict[str, Any]:
         if not self.is_loaded:
             self.load_model()
@@ -86,10 +121,11 @@ class RemotePoseEstimator(BasePoseEstimator):
             raise PoseNotAvailable("Thiếu thư viện httpx") from e
         client = self._client or httpx.Client(timeout=min(self.timeout, 120))
         try:
-            try:
-                data = self._extract_via_jobs(client, video_path)
-            except _JobsUnsupported:
-                data = self._extract_sync(client, video_path)
+            with self._upload_video_path(video_path) as upload_path:
+                try:
+                    data = self._extract_via_jobs(client, upload_path)
+                except _JobsUnsupported:
+                    data = self._extract_sync(client, upload_path)
         except PoseNotAvailable:
             raise
         except Exception as e:

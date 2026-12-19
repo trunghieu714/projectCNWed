@@ -1,10 +1,10 @@
 # MotionAI Coach
 
-MotionAI Coach là mạng xã hội luyện tập kết hợp chấm điểm động tác qua video, phát triển cho bài tập lớn Công nghệ Web IT4409, kỳ 20261. Trang mở mặc định là **Bảng tin**. Người dùng có thể đăng bài, bình luận, thích bài viết, tìm kiếm, nhắn tin và xem thông báo. Học viên nộp video cho một bài tập để nhận kết quả đối sánh với video mẫu của huấn luyện viên.
+MotionAI Coach là mạng xã hội luyện tập kết hợp chấm điểm động tác qua video, phát triển cho bài tập lớn Công nghệ Web IT4409, kỳ 20261. Khi chưa đăng nhập, ứng dụng mở trang **Đăng nhập**. Sau khi xác thực thành công, người dùng vào **Bảng tin**. Đăng xuất sẽ đưa các tab đang mở về trang đăng nhập. Người dùng có thể đăng bài, bình luận, thích bài viết, tìm kiếm, nhắn tin và xem thông báo. Học viên nộp video cho một bài tập để nhận kết quả đối sánh với video mẫu của huấn luyện viên.
 
 | Vai trò | Làm được gì |
 | --- | --- |
-| Khách | Xem Bảng tin, khóa học và kho bài tập công khai. Mở hộp đăng nhập hoặc đăng ký ngay tại trang đang xem. |
+| Khách | Đăng nhập hoặc đăng ký tài khoản. Cần đăng nhập để xem bài viết, hồ sơ, lớp học và tệp đính kèm. |
 | Học viên | Xin tham gia khóa học, nộp một hoặc hai góc quay, xem điểm và nhận xét, chia sẻ kết quả lên Bảng tin. |
 | Huấn luyện viên (HLV) | Tạo lớp và duyệt học viên, đăng video mẫu, theo dõi bài nộp và kết quả của học viên. |
 | Quản trị viên | Dùng trang `/admin` để quản lý người dùng và xử lý báo cáo. |
@@ -34,7 +34,7 @@ docker compose version
 AI_ESTIMATOR_TYPE=mock
 ```
 
-`mock` tạo pose giả lập cho bước **chấm điểm**. Dùng chế độ này để kiểm tra các bước đăng nhập, nộp bài, xử lý và hiển thị kết quả. Điểm từ `mock` chỉ dùng để demo. Có thể bỏ qua bước chỉnh `.env` nếu muốn dùng chuỗi mặc định của Compose là `precomputed,remote,yolo,mock`.
+`mock` tạo pose giả lập để kiểm thử quy trình nộp bài và hiển thị kết quả. Chỉ chọn chế độ này khi cần kiểm thử bằng dữ liệu mô phỏng. Docker Compose mặc định dùng `remote`. Để chấm bằng GVHMR 3D, cấu hình URL và khóa của máy chủ GPU theo mục dưới đây.
 
 Từ thư mục chứa [docker-compose.yml](docker-compose.yml), chạy:
 
@@ -63,7 +63,7 @@ docker compose exec backend python seed_data.py
 | `student_nam` | Học viên, đã được duyệt vào khóa học mẫu |
 | `admin` | Quản trị viên |
 
-Cả ba tài khoản mẫu có mật khẩu **`Password123`** khi mới được tạo. Tài khoản đã tồn tại giữ mật khẩu đang dùng. Các tài khoản mẫu chỉ dùng trong môi trường phát triển hoặc demo. Đăng ký trên web dùng tên tài khoản và email. Mật khẩu mới dài **6–30 ký tự**, chỉ dùng chữ cái không dấu `A–Z`, `a–z` hoặc chữ số `0–9`.
+Cả ba tài khoản mẫu có mật khẩu **`Password123`** khi mới được tạo. Tài khoản đã tồn tại giữ mật khẩu đang dùng. Các tài khoản mẫu chỉ dùng trong môi trường phát triển hoặc demo. Đăng ký trên web bằng email hoặc số điện thoại. Có thể đăng nhập bằng tên tài khoản, email hoặc số điện thoại. Mật khẩu mới dài **6–30 ký tự**, chỉ dùng chữ cái không dấu `A–Z`, `a–z` hoặc chữ số `0–9`.
 
 ### Cập nhật và dừng
 
@@ -78,7 +78,7 @@ Cả ba tài khoản mẫu có mật khẩu **`Password123`** khi mới được
 
 1. Mở [Bảng tin](http://localhost:3000/feed), đăng nhập bằng `coach_hoang` và bấm **Đăng bài mẫu** nếu muốn dùng video thật. Có thể dùng bài mẫu của script seed để thử giao diện và luồng chấm ở chế độ `mock`. Video seed là hình người que. Để thử nhận diện pose, hãy dùng video có người thật, thấy rõ toàn thân và động tác.
 2. Đăng xuất, đăng nhập bằng `student_nam`. Mở **Luyện tập & Nộp bài**, chọn bài mẫu rồi bấm nút nộp bài. Nếu đang xem bài tập của HLV trên Bảng tin, có thể nộp trực tiếp từ bài viết.
-3. Chọn một video hoặc hai video quay cùng động tác từ góc trái và góc phải. Để dùng được cả các luồng upload hiện có, nên dùng **MP4, mỗi clip từ 10 giây và dưới 100 MB**. Có thể thử lại bằng chính video mẫu để kiểm tra hai video đối sánh được.
+3. Chọn một video hoặc hai video quay cùng động tác từ góc trái và góc phải. Không yêu cầu thời lượng tối thiểu. Nên dùng MP4 có đủ một lần thực hiện động tác. Có thể thử lại bằng chính video mẫu để kiểm tra hai video đối sánh được.
 4. Mở kết quả từ bài nộp hoặc lịch sử luyện tập. Khi xử lý xong, xem điểm, nhận xét, video đối sánh và báo cáo HTML nếu có. Bài nộp gắn với một bài đăng có thể nhận bình luận điểm tự động. Có thể chia sẻ kết quả từ trang chi tiết bài nộp.
 5. Nếu tạo được tệp phân tích, mục **Ba khung** hiển thị video gốc, điểm khớp 2D và khung xương 3D ước lượng cho từng video. Tính năng này dùng MediaPipe riêng với pipeline chấm điểm. Khi kiểm tra độ chính xác, xem **Nguồn pose** trong báo cáo để biết mô hình thực sự được dùng.
 
@@ -223,6 +223,6 @@ Khi làm việc nhóm, cập nhật từ `main` trước khi tạo nhánh tính 
 | Web mở được nhưng không tải dữ liệu | Mở [FastAPI](http://localhost:8000) để kiểm tra kết nối. Kiểm tra `NEXT_PUBLIC_API_URL` và địa chỉ frontend trong CORS |
 | Bảng tin hoặc lớp học trống sau khi clone | Chạy `docker compose exec backend python seed_data.py` sau khi API sẵn sàng. Script seed tạo dữ liệu lần đầu và giữ dữ liệu đã có |
 | Bài nộp chờ lâu | Dùng `docker compose logs -f celery_worker backend`. Nếu Redis hoạt động nhưng worker đã dừng, bật worker bằng `docker compose up -d celery_worker` |
-| Nộp video lỗi hoặc không thấy Ba khung | Dùng video MP4 từ 10 giây, thấy rõ người tập. Xem log về FFmpeg, mô hình Pose Landmarker và quá trình dựng video |
+| Nộp video lỗi hoặc không thấy Ba khung | Dùng video MP4 đọc được, thấy rõ người tập. Xem log về FFmpeg, mô hình Pose Landmarker và quá trình dựng video |
 | Điểm hiển thị nhưng chưa dùng GVHMR | Xem **Nguồn pose** trong báo cáo. Kiểm tra URL và khóa Colab, theo dõi log worker và áp dụng lại cấu hình cho cả hai service |
 | Máy báo hết đĩa lúc build | Kiểm tra dung lượng dành cho Docker Desktop. Image backend có PyTorch CPU, OpenCV và mô hình MediaPipe |

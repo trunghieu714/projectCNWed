@@ -1,27 +1,32 @@
+from pathlib import Path
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
+from PIL import Image, UnidentifiedImageError
 from ....core.config import settings
 from ....core.database import get_db
 from ....core.text_rules import exceeds_word_limit
-from ....models.entities import User
+from ....core.errors import no_access, param_invalid
+from ....models.entities import Exercise, Submission, User
 from ....schemas.post import PostCreate
 from ....schemas.comment import CommentCreate
 from ....schemas.response import ApiResponse, ErrorCodes
 from ....repositories.social_repository import SocialRepository
 from ....services.post_service import PostService
-from ...deps import get_current_user, get_optional_user
+from ....services.video_service import save_image_upload, save_video_upload, to_fs
+from ...deps import get_current_user
 
 router = APIRouter()
+MAX_POST_IMAGES = 4
 
 @router.get("/")
 def get_community_feed(
     skip: int = 0,
     limit: int = 30,
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Bản tin: ưu tiên bài của khóa học đã đăng ký, ẩn bài của người bị chặn (Slide 27)."""
+    """Bản tin chung chứa bài công khai và ẩn bài của người bị chặn."""
     service = PostService(db)
     data = service.list_posts(current_user, index=skip, count=limit)
     return data["posts"]
@@ -32,22 +37,85 @@ def create_post(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Đăng bài văn bản (chia sẻ kinh nghiệm hoặc đính kèm kết quả bài nộp)."""
+    """Đăng bài văn bản hoặc chia sẻ kết quả bài nộp."""
+    return _create_feed_post(post_in, current_user, db)
+
+@router.post("/media", status_code=status.HTTP_201_CREATED)
+def create_post_with_media(
+    content: str = Form(""),
+    course_id: Optional[int] = Form(None),
+    submission_id: Optional[int] = Form(None),
+    images: List[UploadFile] = File(default=[]),
+    video: Optional[UploadFile] = File(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Đăng ảnh hoặc video vào Bảng tin chung hoặc Bảng tin lớp."""
+    post = PostCreate(content=content.strip(), course_id=course_id, submission_id=submission_id)
+    if not (post.content or images or video or submission_id):
+        raise param_invalid("Hãy nhập nội dung hoặc thêm ảnh, video.")
+    if images and len(images) > MAX_POST_IMAGES:
+        raise param_invalid(f"Mỗi bài viết được đăng tối đa {MAX_POST_IMAGES} ảnh.")
+    return _create_feed_post(post, current_user, db, images=images, video=video)
+
+def _create_feed_post(
+    post_in: PostCreate, current_user: User, db: Session, *,
+    images: Optional[List[UploadFile]] = None, video: Optional[UploadFile] = None,
+):
     if exceeds_word_limit(post_in.content, settings.MAX_WORDS):
         raise HTTPException(status_code=400, detail={"code": ErrorCodes.PARAMETER_VALUE_INVALID,
                                                      "message": f"Nội dung vượt quá {settings.MAX_WORDS} từ."})
+    service = PostService(db)
+    course_id = post_in.course_id
+    exercise = db.get(Exercise, post_in.exercise_id) if post_in.exercise_id is not None else None
+    if post_in.exercise_id is not None and exercise is None:
+        raise param_invalid("Không tìm thấy bài tập.")
+    if post_in.submission_id is not None:
+        submission = db.get(Submission, post_in.submission_id)
+        if not submission or submission.student_id != current_user.id:
+            raise no_access("Bạn chỉ có thể chia sẻ bài nộp của mình.")
+        if exercise and exercise.id != submission.exercise_id:
+            raise param_invalid("Bài nộp không thuộc bài tập đã chọn.")
+        exercise = submission.exercise
+    if exercise:
+        if course_id is not None and course_id != exercise.course_id:
+            raise param_invalid("Bài tập không thuộc lớp đã chọn.")
+        course_id = exercise.course_id
+    if course_id is not None and course_id not in service.courses.accessible_ids(current_user):
+        raise no_access("Bạn cần được duyệt vào lớp để đăng bài.")
     repo = SocialRepository(db)
-    post = repo.create(
-        user_id=current_user.id,
-        content=post_in.content,
-        submission_id=post_in.submission_id,
-        course_id=post_in.course_id,
-        exercise_id=post_in.exercise_id,
-        video_left_url=post_in.video_left_url,
-        video_right_url=post_in.video_right_url,
-        video_fused_url=post_in.video_fused_url
-    )
-    return PostService(db).serialize(post, current_user)
+    image_urls = []
+    video_url = None
+    try:
+        for image in images or []:
+            if image.size is not None and image.size > settings.MAX_AVATAR_SIZE_MB * 1024 * 1024:
+                raise param_invalid(f"Mỗi ảnh tối đa {settings.MAX_AVATAR_SIZE_MB} MB.")
+            try:
+                with Image.open(image.file, formats=["JPEG", "PNG", "WEBP", "GIF"]) as uploaded:
+                    uploaded.verify()
+            except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
+                raise param_invalid("Ảnh không hợp lệ. Chọn ảnh JPG, PNG, WebP hoặc GIF.")
+            image.file.seek(0)
+            image_urls.append(save_image_upload(image, f"post_u{current_user.id}_image", settings.UPLOAD_DIR))
+        if video:
+            video_url = save_video_upload(video, f"post_u{current_user.id}_video")
+        post = repo.create(
+            user_id=current_user.id,
+            content=post_in.content,
+            submission_id=post_in.submission_id,
+            course_id=course_id,
+            exercise_id=exercise.id if exercise else None,
+            video_left_url=video_url or post_in.video_left_url,
+            video_right_url=post_in.video_right_url,
+            video_fused_url=post_in.video_fused_url,
+            image_urls=image_urls,
+        )
+    except Exception:
+        db.rollback()
+        for url in image_urls + ([video_url] if video_url else []):
+            Path(to_fs(url)).unlink(missing_ok=True)
+        raise
+    return service.serialize(post, current_user)
 
 @router.post("/add_post", response_model=ApiResponse[Dict[str, Any]], status_code=status.HTTP_201_CREATED)
 def add_post_multipart(
@@ -124,16 +192,16 @@ def create_comment(
     db: Session = Depends(get_db)
 ):
     """Người dùng bình luận vào bài viết (tối đa 500 từ, chỉ văn bản / link / emoticon)."""
-    comments = PostService(db).set_comment(current_user, post_id, comment_in.content, index=0, count=500)
-    mine = [c for c in comments if c["user_id"] == current_user.id]
-    return ApiResponse(code=ErrorCodes.OK, message="Bình luận thành công.", data=mine[-1] if mine else None)
+    service = PostService(db)
+    comment = service.create_comment(current_user, post_id, comment_in.content)
+    return ApiResponse(code=ErrorCodes.OK, message="Bình luận thành công.", data=service.serialize_comment(comment, current_user))
 
 @router.get("/{post_id}/comments", response_model=ApiResponse[List[Dict[str, Any]]])
 def get_comments(
     post_id: int,
     skip: int = 0,
     limit: int = 50,
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Danh sách bình luận (gồm bình luận chấm điểm của AI Bot)."""

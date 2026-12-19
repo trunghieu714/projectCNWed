@@ -35,8 +35,9 @@ services:
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
       - AI_FAST_DEMO=${AI_FAST_DEMO:-false}
-      - AI_ESTIMATOR_TYPE=${AI_ESTIMATOR_TYPE:-precomputed,remote,yolo,mock}
+      - AI_ESTIMATOR_TYPE=${AI_ESTIMATOR_TYPE:-remote}
       - AI_REMOTE_URL=${AI_REMOTE_URL:-}
+      - AI_REMOTE_MAX_EDGE=${AI_REMOTE_MAX_EDGE:-0}
       - AI_REMOTE_API_KEY=${AI_REMOTE_API_KEY:-}
       - YOLO_POSE_WEIGHTS=${YOLO_POSE_WEIGHTS:-yolo11n-pose.pt}
       - PYTHONPATH=/app
@@ -61,8 +62,9 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - AI_FAST_DEMO=${AI_FAST_DEMO:-false}
-      - AI_ESTIMATOR_TYPE=${AI_ESTIMATOR_TYPE:-precomputed,remote,yolo,mock}
+      - AI_ESTIMATOR_TYPE=${AI_ESTIMATOR_TYPE:-remote}
       - AI_REMOTE_URL=${AI_REMOTE_URL:-}
+      - AI_REMOTE_MAX_EDGE=${AI_REMOTE_MAX_EDGE:-0}
       - AI_REMOTE_API_KEY=${AI_REMOTE_API_KEY:-}
       - YOLO_POSE_WEIGHTS=${YOLO_POSE_WEIGHTS:-yolo11n-pose.pt}
       - PYTHONPATH=/app

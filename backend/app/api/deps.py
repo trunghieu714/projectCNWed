@@ -46,15 +46,6 @@ def session_matches(user: User, payload: dict) -> bool:
 
 optional_oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_STR}/auth/login", auto_error=False)
 
-def get_optional_user(token: str = Depends(optional_oauth2_scheme), db: Session = Depends(get_db)):
-    """Người dùng hiện tại nếu có token hợp lệ, ngược lại None (API cho phép khách xem)."""
-    if not token:
-        return None
-    try:
-        return get_current_user(token, db)
-    except HTTPException:
-        return None
-
 def get_current_coach(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role != UserRole.COACH and current_user.role != UserRole.ADMIN:
         raise HTTPException(

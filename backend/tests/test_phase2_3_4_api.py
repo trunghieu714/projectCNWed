@@ -82,7 +82,7 @@ def test_course_api_lifecycle():
     assert resp_c.status_code in [201, 400]
     
     # Học viên xem danh sách khóa học
-    resp_get = client.get("/api/v1/courses/")
+    resp_get = client.get("/api/v1/courses/", headers={"Authorization": f"Bearer {student_token}"})
     assert resp_get.status_code == 200
     assert resp_get.json()["code"] == "1000"
     courses = resp_get.json()["data"]
@@ -105,13 +105,20 @@ def test_add_post_with_video_and_auto_comment():
     student_token = create_access_token(subject=student.id, role=student.role.value)
 
     # Đảm bảo có ít nhất 1 bài tập
-    exercise = db.query(Exercise).first()
+    exercise = db.query(Exercise).filter(Exercise.course_id.isnot(None)).first()
     if not exercise:
+        teacher = User(username="coach_post_tester", email="coach_post@test.com", hashed_password="pw", role=UserRole.COACH)
+        db.add(teacher)
+        db.flush()
+        course = Course(title="Lớp kiểm thử bài nộp", teacher_id=teacher.id)
+        db.add(course)
+        db.flush()
         exercise = Exercise(
             title="Động tác Chào Chuẩn",
             category="military",
             coach_video_url="storage/coach_samples/coach_sample.mp4",
-            created_by=student.id
+            created_by=teacher.id,
+            course_id=course.id,
         )
         db.add(exercise)
         db.commit()
@@ -154,7 +161,7 @@ def test_add_post_with_video_and_auto_comment():
         process_submission_core(post_res["data"]["submission_id"])
 
     # Kiểm tra danh sách comment của post xem AI Bot đã tự động comment chưa (FAQ Q3)
-    resp_cmt = client.get(f"/api/v1/posts/{post_id}/comments")
+    resp_cmt = client.get(f"/api/v1/posts/{post_id}/comments", headers=headers)
     assert resp_cmt.status_code == 200
     comments = resp_cmt.json()["data"]
     assert len(comments) >= 1

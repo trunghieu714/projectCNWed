@@ -28,10 +28,12 @@ export interface Post {
   id: number;
   user_id: number;
   course_id?: number | null;
+  internal_course_id?: number | null;
   exercise_id?: number | null;
   submission_id?: number | null;
   content: string;
   video_left_url?: string | null;
+  image_urls?: string[];
   video_right_url?: string | null;
   video_fused_url?: string | null;
   device_master?: string | null;

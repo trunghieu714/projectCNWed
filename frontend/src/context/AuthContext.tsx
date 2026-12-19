@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { User, TokenResponse, LoginCredentials, RegisterCredentials } from "../types/auth";
 import { authService } from "../services/apiClient";
-import { call, SESSION_EXPIRED_EVENT } from "../services/api";
+import { call, getToken, SESSION_EXPIRED_EVENT } from "../services/api";
 
 interface AuthContextType {
   user: User | null;
@@ -20,6 +20,7 @@ interface AuthContextType {
   openAuth: (message?: string) => void;
   closeAuth: () => void;
   login: (credentials: LoginCredentials) => Promise<User>;
+  verifyPhone: (phone: string, code: string) => Promise<void>;
   register: (credentials: RegisterCredentials) => Promise<User>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -35,142 +36,84 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const openAuth = useCallback((message?: string) => setAuthPrompt({ message }), []);
   const closeAuth = useCallback(() => setAuthPrompt(null), []);
 
-  useEffect(() => {
-    const onSessionExpired = (event: Event) => {
-      setUser(null);
-      setTokenData(null);
-      openAuth((event as CustomEvent<string>).detail);
-    };
-    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
-  }, [openAuth]);
-
-  // Khởi tạo trạng thái ngay lập tức từ localStorage khi Client mount
-  const loadUserFromStorage = useCallback(async () => {
-    if (typeof window === "undefined") {
-      setIsLoading(false);
-      return;
-    }
-
-    const token = localStorage.getItem("access_token");
-    const stored = localStorage.getItem("user_data");
-
-    if (token && stored) {
-      try {
-        const parsedTokenData: TokenResponse = JSON.parse(stored);
-        setTokenData(parsedTokenData);
-
-        // Khởi tạo ngay lập tức user tối thiểu để UI không bị gián đoạn/nhấp nháy chữ Đăng Nhập
-        const fallbackUser: User = {
-          id: parsedTokenData.user_id,
-          username: parsedTokenData.username,
-          role: parsedTokenData.role,
-          phonenumber: parsedTokenData.phonenumber,
-          is_active: true,
-          created_at: new Date().toISOString(),
-        };
-        setUser(fallbackUser);
-
-        // Xác thực và lấy đầy đủ profile từ backend
-        try {
-          const profile = await authService.getMe();
-          setUser(profile);
-        } catch (apiErr: any) {
-          // Chỉ logout nếu thực sự bị 401 (token hết hạn)
-          if (apiErr?.response?.status === 401) {
-            authService.logout();
-            setUser(null);
-            setTokenData(null);
-          }
-        }
-      } catch (err) {
-        authService.logout();
-        setUser(null);
-        setTokenData(null);
-      }
-    } else {
-      setUser(null);
-      setTokenData(null);
-    }
+  const resetUser = useCallback(() => {
+    setUser(null);
+    setTokenData(null);
+    setAuthPrompt(null);
     setIsLoading(false);
+    try {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith("public-feed-v1:") || key === "feed_cache") sessionStorage.removeItem(key);
+      }
+    } catch {}
   }, []);
+
+  const loadUserFromStorage = useCallback(async () => {
+    const token = getToken();
+    if (!token) return resetUser();
+    setIsLoading(true);
+    try {
+      const profile = await authService.getMe();
+      if (token !== getToken()) return;
+      setUser(profile);
+      setTokenData({
+        access_token: token, token_type: "bearer", user_id: profile.id,
+        username: profile.username, role: profile.role, phonenumber: profile.phonenumber,
+      });
+      setIsLoading(false);
+    } catch {
+      if (token === getToken()) resetUser();
+    }
+  }, [resetUser]);
 
   useEffect(() => {
     loadUserFromStorage();
-
-    // Lắng nghe sự kiện storage để đồng bộ giữa các tab
-    const handleStorageChange = () => {
-      loadUserFromStorage();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "access_token" || event.key === null) loadUserFromStorage();
     };
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, [loadUserFromStorage]);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) loadUserFromStorage();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener(SESSION_EXPIRED_EVENT, resetUser);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener(SESSION_EXPIRED_EVENT, resetUser);
+    };
+  }, [loadUserFromStorage, resetUser]);
 
-  const login = async (credentials: LoginCredentials): Promise<User> => {
-    setIsLoading(true);
-    try {
-      const res = await authService.login(credentials);
-      setTokenData(res);
-
-      // Thiết lập ngay lập tức user tối thiểu từ res
-      const immediateUser: User = {
-        id: res.user_id,
-        username: res.username,
-        role: res.role,
-        phonenumber: res.phonenumber,
-        is_active: true,
-        created_at: new Date().toISOString(),
-      };
-      setUser(immediateUser);
-
-      // Lấy profile đầy đủ
-      try {
-        const profile = await authService.getMe();
-        setUser(profile);
-        return profile;
-      } catch {
-        return immediateUser;
-      }
-    } finally {
-      setIsLoading(false);
-    }
+  const finishLogin = async (session: TokenResponse): Promise<User> => {
+    const profile = await authService.getMe();
+    if (session.access_token !== getToken()) throw new Error("Phiên đăng nhập đã thay đổi.");
+    setUser(profile);
+    setTokenData(session);
+    setIsLoading(false);
+    return profile;
   };
 
-  const register = async (credentials: RegisterCredentials): Promise<User> => {
-    setIsLoading(true);
-    try {
-      const res = await authService.register(credentials);
-      setTokenData(res);
+  const login = async (credentials: LoginCredentials) => finishLogin(await authService.login(credentials));
+  const register = async (credentials: RegisterCredentials) => finishLogin(await authService.register(credentials));
 
-      const immediateUser: User = {
-        id: res.user_id,
-        username: res.username,
-        role: res.role,
-        full_name: credentials.full_name,
-        email: credentials.email,
-        is_active: true,
-        created_at: new Date().toISOString(),
-      };
-      setUser(immediateUser);
-
-      try {
-        const profile = await authService.getMe();
-        setUser(profile);
-        return profile;
-      } catch {
-        return immediateUser;
-      }
-    } finally {
-      setIsLoading(false);
-    }
+  const verifyPhone = async (phone: string, code: string) => {
+    const data = await call<{ token: string; id: number; username: string; role: string }>(
+      "check_verify_code", { phonenumber: phone, verify_code: code }, { auth: false },
+    );
+    const session: TokenResponse = {
+      access_token: data.token, token_type: "bearer", user_id: data.id,
+      username: data.username, role: data.role, phonenumber: phone,
+    };
+    localStorage.setItem("access_token", data.token);
+    localStorage.setItem("user_data", JSON.stringify(session));
+    await finishLogin(session);
   };
 
   const logout = () => {
     // Hủy phiên trên server (token cũ hết hiệu lực) rồi mới xóa ở trình duyệt
     call("logout").catch(() => {});
     authService.logout();
-    setUser(null);
-    setTokenData(null);
+    resetUser();
   };
 
   const rawRole = (user?.role || tokenData?.role || "").toString().toLowerCase();
@@ -178,7 +121,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const isStudent = rawRole === "student";
   const isAdmin = rawRole === "admin";
 
-  const isAuthenticated = !!(user || tokenData);
+  const isAuthenticated = !!(user && tokenData);
 
   return (
     <AuthContext.Provider
@@ -197,6 +140,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         closeAuth,
         login,
         register,
+        verifyPhone,
         logout,
         refreshUser: loadUserFromStorage,
       }}

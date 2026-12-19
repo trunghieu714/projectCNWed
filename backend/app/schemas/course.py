@@ -18,6 +18,7 @@ class CourseResponse(CourseBase):
     created_at: datetime
     teacher: Optional[UserResponse] = None
     students_count: Optional[int] = 0
+    can_access: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
