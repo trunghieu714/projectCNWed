@@ -26,7 +26,18 @@ class _FrameStream:
             self.frame = frame
         if self.frame is None:
             return np.zeros((self.size[1], self.size[0], 3), dtype=np.uint8)
-        return cv2.resize(self.frame, self.size)
+        width, height = self.size
+        source_height, source_width = self.frame.shape[:2]
+        scale = min(width / source_width, height / source_height)
+        fitted_width = max(1, round(source_width * scale))
+        fitted_height = max(1, round(source_height * scale))
+        image = cv2.resize(self.frame, (fitted_width, fitted_height),
+                           interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
+        canvas = np.zeros((height, width, 3), dtype=np.uint8)
+        x = (width - fitted_width) // 2
+        y = (height - fitted_height) // 2
+        canvas[y:y + fitted_height, x:x + fitted_width] = image
+        return canvas
 
     def release(self):
         self.cap.release()
@@ -115,28 +126,35 @@ class FusedVideoRenderer(BaseVisualizer):
             student.release()
             return self._generate_fallback_video(output_video_path, final_score)
 
+        if all(stream.cap.get(cv2.CAP_PROP_FRAME_HEIGHT) > stream.cap.get(cv2.CAP_PROP_FRAME_WIDTH)
+               for stream in (coach, student)):
+            w, h = 406, 720
+            coach.size = student.size = (w, h)
+
         if not path:
             n = int(min(coach.cap.get(cv2.CAP_PROP_FRAME_COUNT), student.cap.get(cv2.CAP_PROP_FRAME_COUNT), 1500))
             path = [(i, i) for i in range(max(n, 1))]
 
-        out = self._get_video_writer(output_video_path, fps, w * 2, h)
+        header_height, footer_height = 48, 44
+        total_height = header_height + h + footer_height
+        out = self._get_video_writer(output_video_path, fps, w * 2, total_height)
         written = 0
         for c_idx, s_idx in path[:3000]:
-            c_frame = coach.get(int(c_idx)).copy()
-            s_frame = student.get(int(s_idx)).copy()
+            c_frame = coach.get(int(c_idx))
+            s_frame = student.get(int(s_idx))
             err = error_frames.get(int(s_idx))
             color = (0, 0, 255) if err else (0, 200, 0)
             status_text = f"LECH {err}" if err else "CHUAN XAC"
             if err:
-                cv2.rectangle(s_frame, (0, 0), (w - 1, h - 1), (0, 0, 255), 6)
-            fused = np.hstack((c_frame, s_frame))
-            cv2.rectangle(fused, (10, 10), (250, 45), (20, 20, 20), -1)
-            cv2.putText(fused, "HLV (CHUAN)", (20, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
-            cv2.rectangle(fused, (w + 10, 10), (w + 360, 45), (20, 20, 20), -1)
-            cv2.putText(fused, f"HOC VIEN: {status_text}", (w + 20, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
-            cv2.rectangle(fused, (0, h - 40), (w * 2, h), (0, 0, 0), -1)
+                cv2.rectangle(s_frame, (3, 3), (w - 4, h - 4), (0, 0, 255), 6)
+            fused = np.zeros((total_height, w * 2, 3), dtype=np.uint8)
+            fused[:header_height] = 20
+            fused[header_height:header_height + h, :w] = c_frame
+            fused[header_height:header_height + h, w:] = s_frame
+            cv2.putText(fused, "HLV (CHUAN)", (20, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+            cv2.putText(fused, f"HOC VIEN: {status_text}", (w + 20, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
             score_color = (0, 255, 0) if final_score >= 80 else ((0, 215, 255) if final_score >= 60 else (0, 0, 255))
-            cv2.putText(fused, f"AI SCORE: {final_score}/100", (w - 120, h - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.8, score_color, 2)
+            cv2.putText(fused, f"AI SCORE: {final_score}/100", (w - 120, total_height - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.8, score_color, 2)
             out.write(fused)
             written += 1
         coach.release()

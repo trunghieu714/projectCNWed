@@ -138,40 +138,40 @@ export const DualVideoPlayer: React.FC<DualVideoPlayerProps> = ({
 
       {/* Vùng hiển thị Video */}
       {viewMode === "pose" ? posePreview : viewMode === "dual" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* Video HLV Chuẩn */}
-          <div className="relative rounded-xl overflow-hidden bg-black border border-ui-divider shadow-inner group">
-            <div className="absolute top-3 left-3 z-10 bg-ui-green/95 text-white backdrop-blur-sm text-xs px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 shadow">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-ui-divider bg-black">
+            <div className="flex min-h-10 items-center gap-1.5 bg-ui-subtle px-3 text-xs font-semibold text-ui-green">
               <CheckCircle className="w-3.5 h-3.5" />
               HLV (Bài Mẫu)
             </div>
             <video
               ref={coachRef}
               src={getVideoUrl(coachVideoUrl)}
-              className="w-full aspect-video object-cover"
+              className="block aspect-square max-h-[75vh] w-full object-contain md:aspect-[8/9]"
               playsInline
             />
           </div>
 
           {/* Video Học Viên */}
-          <div className="relative rounded-xl overflow-hidden bg-black border border-ui-divider shadow-inner group">
-            <div className="absolute top-3 left-3 z-10 bg-ui-accent/95 text-white backdrop-blur-sm text-xs px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 shadow">
-              <Video className="w-3.5 h-3.5" />
-              Học Viên (Bài Nộp)
+          <div className="min-w-0 overflow-hidden rounded-xl border border-ui-divider bg-black">
+            <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-2 bg-ui-subtle px-3 text-xs font-semibold">
+              <span className="flex items-center gap-1.5 text-ui-accent">
+                <Video className="w-3.5 h-3.5" />
+                Học Viên (Bài Nộp)
+              </span>
+              {activeError && (
+                <span className="flex items-center gap-1 text-ui-red">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Lệch {activeError.max_angle_error}°
+                </span>
+              )}
             </div>
-
-            {/* Cảnh báo lỗi trực tiếp trên khung hình */}
-            {activeError && (
-              <div className="absolute top-3 right-3 z-10 bg-rose-600/90 backdrop-blur-sm text-xs px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 text-white animate-pulse">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Lệch {activeError.max_angle_error}°
-              </div>
-            )}
 
             <video
               ref={studentRef}
               src={getVideoUrl(studentVideoUrl)}
-              className={`w-full aspect-video object-cover ${activeError ? "ring-2 ring-rose-500" : ""}`}
+              className="block aspect-square max-h-[75vh] w-full object-contain md:aspect-[8/9]"
               playsInline
             />
           </div>
@@ -183,7 +183,8 @@ export const DualVideoPlayer: React.FC<DualVideoPlayerProps> = ({
             src={getVideoUrl(fusedVideoUrl)}
             controls
             autoPlay
-            className="w-full aspect-[2/1] object-contain mx-auto"
+            playsInline
+            className="mx-auto block max-h-[75vh] w-full object-contain"
           />
         </div>
       )}
