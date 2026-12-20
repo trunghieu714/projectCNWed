@@ -80,11 +80,11 @@ export default function ExerciseDetailPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Nút Quay lại */}
       <Link
-        href={exercise.course_id ? `/courses/${exercise.course_id}?tab=exercises` : "/exercises"}
+        href={exercise.course_id ? `/courses/${exercise.course_id}` : "/courses"}
         className="inline-flex items-center gap-2 text-xs font-semibold text-ui-textMuted hover:text-ui-text transition"
       >
         <ArrowLeft className="w-4 h-4" />
-        Quay lại Danh sách Bài tập
+        {exercise.course_id ? "Quay lại bài mẫu của lớp" : "Quay lại danh sách lớp"}
       </Link>
 
       {/* Header Bài tập - Phân biệt quyền rõ ràng */}

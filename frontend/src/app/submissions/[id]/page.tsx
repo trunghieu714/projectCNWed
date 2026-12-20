@@ -80,8 +80,8 @@ export default function SubmissionResultPage() {
       <div className="max-w-4xl mx-auto px-4 py-20 text-center text-ui-textMuted space-y-4">
         <AlertCircle className="w-10 h-10 mx-auto text-ui-red" />
         <p className="text-base text-ui-text">Không tìm thấy thông tin bài nộp này.</p>
-        <Link href="/exercises" className="text-xs text-ui-accent underline">
-          Quay lại danh sách bài tập
+        <Link href="/courses" className="text-xs text-ui-accent underline">
+          Quay lại danh sách lớp
         </Link>
       </div>
     );
@@ -148,11 +148,11 @@ export default function SubmissionResultPage() {
       {/* Top Nav & Share CTA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-ui-divider">
         <Link
-          href="/exercises"
+          href={`/exercises/${submission.exercise_id}`}
           className="inline-flex items-center gap-2 text-xs font-semibold text-ui-textMuted hover:text-ui-text transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          Quay lại Danh sách Bài tập
+          Quay lại bài tập
         </Link>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -209,7 +209,7 @@ export default function SubmissionResultPage() {
         onClose={() => setIsShareModalOpen(false)}
         defaultSubmissionId={submission.id}
         onPostCreated={(post) => {
-          router.push(post.internal_course_id ? `/courses/${post.internal_course_id}` : "/feed");
+          router.push(post.internal_course_id ? `/courses/${post.internal_course_id}?tab=feed` : "/feed");
         }}
       />
     </div>

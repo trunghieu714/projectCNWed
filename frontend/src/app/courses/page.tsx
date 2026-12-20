@@ -177,12 +177,7 @@ export default function CoursesPage() {
 
               <div className="pt-4 border-t border-ui-divider">
                 {canEnter ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Link className="btn-primary flex-1" href={`/courses/${course.id}`}>Bảng tin lớp</Link>
-                    <Link className="btn-secondary flex-1" href={`/courses/${course.id}?tab=exercises`}>
-                      {course.teacher_id === user?.id ? "Quản lý bài tập" : "Bài tập lớp"}
-                    </Link>
-                  </div>
+                  <Link className="btn-primary w-full" href={`/courses/${course.id}`}>Vào lớp</Link>
                 ) : isCoach ? (
                   course.teacher_id === user?.id ? (
                     <div className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-amber-50 text-ui-orange border border-amber-200">

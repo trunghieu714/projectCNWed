@@ -76,10 +76,10 @@ Cả ba tài khoản mẫu có mật khẩu **`Password123`** khi mới được
 
 ## 2. Thử luồng nộp bài và chấm điểm
 
-1. Mở [Bảng tin](http://localhost:3000/feed), đăng nhập bằng `coach_hoang` và bấm **Đăng bài mẫu** nếu muốn dùng video thật. Có thể dùng bài mẫu của script seed để thử giao diện và luồng chấm ở chế độ `mock`. Video seed là hình người que. Để thử nhận diện pose, hãy dùng video có người thật, thấy rõ toàn thân và động tác.
-2. Đăng xuất, đăng nhập bằng `student_nam`. Mở **Luyện tập & Nộp bài**, chọn bài mẫu rồi bấm nút nộp bài. Nếu đang xem bài tập của HLV trên Bảng tin, có thể nộp trực tiếp từ bài viết.
-3. Chọn một video hoặc hai video quay cùng động tác từ góc trái và góc phải. Không yêu cầu thời lượng tối thiểu. Nên dùng MP4 có đủ một lần thực hiện động tác. Có thể thử lại bằng chính video mẫu để kiểm tra hai video đối sánh được.
-4. Mở kết quả từ bài nộp hoặc lịch sử luyện tập. Khi xử lý xong, xem điểm, nhận xét, video đối sánh và báo cáo HTML nếu có. Bài nộp gắn với một bài đăng có thể nhận bình luận điểm tự động. Có thể chia sẻ kết quả từ trang chi tiết bài nộp.
+1. Đăng nhập bằng `coach_hoang`, mở [Lớp giảng dạy](http://localhost:3000/courses), bấm **Vào lớp** rồi chọn **Đăng bài mẫu cho lớp** nếu muốn dùng video thật. Có thể dùng bài mẫu của script seed để thử giao diện và luồng chấm ở chế độ `mock`. Video seed là hình người que. Để thử nhận diện pose, hãy dùng video có người thật, thấy rõ toàn thân và động tác.
+2. Đăng xuất, đăng nhập bằng `student_nam`. Mở **Khóa học**, chọn lớp đã được HLV duyệt rồi bấm **Vào lớp**. Trong **Bài mẫu của lớp**, chọn **Xem mẫu** hoặc **Nộp bài** ở bài tập tương ứng.
+3. Chọn **Nộp riêng** hoặc **Đăng lên Bảng tin lớp**, rồi tải một hoặc hai video cùng động tác. Không yêu cầu thời lượng tối thiểu. Nên dùng MP4 có đủ một lần thực hiện động tác. Có thể thử lại bằng chính video mẫu để kiểm tra hai video đối sánh được.
+4. Mở kết quả ngay sau khi nộp hoặc bấm thông báo khi AI chấm xong. Trang kết quả có điểm, nhận xét, video đối sánh và báo cáo HTML nếu có. Bài đã chia sẻ lên Bảng tin lớp có thể nhận bình luận điểm tự động.
 5. Nếu tạo được tệp phân tích, mục **Ba khung** hiển thị video gốc, điểm khớp 2D và khung xương 3D ước lượng cho từng video. Tính năng này dùng MediaPipe riêng với pipeline chấm điểm. Khi kiểm tra độ chính xác, xem **Nguồn pose** trong báo cáo để biết mô hình thực sự được dùng.
 
 <a id="chay-truc-tiep"></a>

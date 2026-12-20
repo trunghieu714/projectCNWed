@@ -8,7 +8,7 @@ export default function CoursePage({ params, searchParams }: {
 }) {
   return (
     <Suspense fallback={<Spinner />}>
-      <CourseContent courseId={Number(params.id)} showExercises={searchParams.tab === "exercises"} />
+      <CourseContent courseId={Number(params.id)} showExercises={searchParams.tab !== "feed"} />
     </Suspense>
   );
 }

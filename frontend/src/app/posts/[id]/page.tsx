@@ -37,7 +37,7 @@ function PostDetails({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-[680px] px-2 py-4">
       {post?.internal_course_id && <Link className="mb-3 inline-block text-sm font-semibold text-ui-accent"
-        href={`/courses/${post.internal_course_id}`}>← Bảng tin lớp</Link>}
+        href={`/courses/${post.internal_course_id}?tab=feed`}>← Bảng tin lớp</Link>}
       {error ? <ErrorBox message={error} /> : post ? <PostCard key={`${post.id}-${post.submission?.status}`} post={post} /> : <LoadingCard />}
     </div>
   );

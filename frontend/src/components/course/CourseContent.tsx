@@ -98,10 +98,10 @@ function CourseWorkspace({ courseId, showExercises, userId }: {
       ) : (
         <>
           <nav aria-label="Nội dung lớp" className="flex flex-wrap gap-2 border-b border-ui-divider pb-3">
-            <Link href={base} aria-current={!showExercises ? "page" : undefined}
+            <Link href={base} aria-current={showExercises ? "page" : undefined}
+              className={showExercises ? "btn-primary" : "btn-secondary"}>Bài mẫu của lớp</Link>
+            <Link href={base + "?tab=feed"} aria-current={!showExercises ? "page" : undefined}
               className={!showExercises ? "btn-primary" : "btn-secondary"}>Bảng tin riêng</Link>
-            <Link href={base + "?tab=exercises"} aria-current={showExercises ? "page" : undefined}
-              className={showExercises ? "btn-primary" : "btn-secondary"}>{isTeacher ? "Quản lý bài tập" : "Bài tập lớp"}</Link>
           </nav>
           {showExercises ? (
             <section className="space-y-4">
