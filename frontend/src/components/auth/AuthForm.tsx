@@ -233,7 +233,7 @@ export function AuthForm({ onSuccess, message, heading: Heading = "h1" }: {
           )}
           <div key={String(byPhone)} className={isRegister && byPhone ? "sm:col-span-2" : undefined}>
             <label htmlFor={`${id}-username`} className={labelClass}>{isRegister ? (byPhone ? "Số điện thoại" : "Tên tài khoản") : "Số điện thoại, tên tài khoản hoặc email"}</label>
-            <input {...fieldProps("username")} type={isRegister && byPhone ? "tel" : "text"} autoComplete={isRegister && byPhone ? "tel" : "username"} autoCapitalize="none" spellCheck={false} placeholder={isRegister ? (byPhone ? "Ví dụ 0912345678" : "Ví dụ nguyenminh") : undefined} className={inputClass} />
+            <input {...fieldProps("username")} type={isRegister && byPhone ? "tel" : "text"} autoComplete={isRegister && byPhone ? "tel" : "username"} autoCapitalize="none" spellCheck={false} placeholder={isRegister ? (byPhone ? "Ví dụ 0912345678" : "Ví dụ nguyenminh") : "Nhập số điện thoại, tên tài khoản hoặc email"} className={inputClass} />
             {errors.username && <p id={`${id}-username-hint`} role="alert" className="field-error">{errors.username}</p>}
           </div>
           {isRegister && !byPhone && (
@@ -250,6 +250,7 @@ export function AuthForm({ onSuccess, message, heading: Heading = "h1" }: {
                 {...fieldProps("password")}
                 type={showPassword ? "text" : "password"}
                 autoComplete={isRegister ? "new-password" : "current-password"}
+                placeholder={isRegister ? undefined : "Nhập mật khẩu"}
                 onBlur={(event) => {
                   if (!isRegister || !event.currentTarget.value) return;
                   const error = passwordError(event.currentTarget.value);
