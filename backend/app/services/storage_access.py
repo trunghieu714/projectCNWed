@@ -47,6 +47,15 @@ def check_storage_access(db: Session, file_path: str, viewer: Optional[User]) ->
     private_courses.discard(None)
     if not private_courses.issubset(courses):
         raise HTTPException(403, "Tệp này chỉ dành cho thành viên của lớp.")
+    shared_submission_ids = {post.submission_id for post in posts if post.course_id in courses}
+    for submission in submissions:
+        if submission.id in shared_submission_ids or (
+            viewer and (viewer.role == UserRole.ADMIN or viewer.id in (
+                submission.student_id, submission.exercise.created_by,
+            ))
+        ):
+            continue
+        raise HTTPException(403, "Bạn không có quyền xem video bài nộp riêng tư.")
     if not private_courses and (exercises or submissions) and not posts:
         allowed = viewer and (
             viewer.role == UserRole.ADMIN or

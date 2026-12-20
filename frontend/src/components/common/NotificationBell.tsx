@@ -11,9 +11,12 @@ import { useChat } from "./ChatDock";
 const icons: Record<string, ElementType> = {
   like: Heart, comment: MessageSquare, message: MessageCircle, new_post: Upload, submission: Upload,
   enrollment_request: GraduationCap, enrollment_result: GraduationCap, score: Award, login_other_device: LogIn,
+  submission_private: Upload, score_result: Award,
 };
 
 function target(item: NotificationItem) {
+  if (item.submission_id) return `/submissions/${item.submission_id}`;
+  if (item.type === "submission_private" && item.object_id) return `/submissions/${item.object_id}`;
   if (["like", "comment", "new_post", "submission", "score"].includes(item.type) && item.object_id) return `/posts/${item.object_id}`;
   if (item.type.startsWith("enrollment")) return "/courses";
   if (item.type === "login_other_device") return "/settings";

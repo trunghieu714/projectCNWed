@@ -135,8 +135,9 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
             comment.detail_mistakes = result.get("report_html")
             db.commit()
 
-        notifier.notify(sub.student_id, "score", "Điểm mô phỏng" if result["is_simulated"] else "Đã có kết quả chấm điểm",
-                        f"Bài nộp của bạn đạt {score:.1f}/100 điểm.", object_id=post.id if post else submission_id)
+        notifier.notify(sub.student_id, "score_result",
+                        "Điểm mô phỏng" if result["is_simulated"] else "Đã có kết quả chấm điểm",
+                        f"Bài nộp của bạn đạt {score:.1f}/100 điểm.", object_id=submission_id)
 
         return {"status": "SUCCESS", "submission_id": submission_id, "score": score}
 

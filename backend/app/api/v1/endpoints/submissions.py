@@ -1,11 +1,14 @@
+from pathlib import Path
 from typing import List, Literal
-from fastapi import APIRouter, Depends, UploadFile, Form, HTTPException, status
+from fastapi import APIRouter, Depends, File, UploadFile, Form, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from ....core.database import get_db
-from ....services.video_service import save_video_upload
+from ....services.video_service import save_video_upload, to_fs
 from ....services.submission_service import SubmissionService
 from ....services.relationship_service import CourseService
+from ....services.notification_service import NotificationService
+from ....services.post_service import PostService
 from ....services.pose_preview import pose_preview_path
 from ....schemas.submission import SubmissionResponse
 from ....models.entities import Exercise, Submission, User, UserRole
@@ -30,7 +33,11 @@ def _get_viewable_submission(db: Session, submission_id: int, user: User) -> Sub
 @router.post("/submit", response_model=SubmissionResponse, status_code=status.HTTP_202_ACCEPTED)
 async def submit_video(
     exercise_id: int = Form(...),
-    file: UploadFile = Depends(validate_video_file),
+    file: UploadFile | None = File(None),
+    left_video: UploadFile | None = File(None),
+    right_video: UploadFile | None = File(None),
+    share_to_class_feed: bool = Form(False),
+    described: str = Form(""),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -43,16 +50,42 @@ async def submit_video(
     exercise = db.get(Exercise, exercise_id)
     if exercise is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài tập.")
-    if exercise.course_id not in CourseService(db).accessible_ids(current_user):
+    if exercise.course_id is None or exercise.course_id not in CourseService(db).accessible_ids(current_user):
         raise HTTPException(status_code=403, detail="Bạn cần được duyệt vào lớp để nộp bài.")
-    normalized_video_path = save_video_upload(file, f"user_{current_user.id}_ex_{exercise_id}")
+    if file and left_video:
+        raise HTTPException(status_code=422, detail="Chỉ gửi một video cho góc quay chính.")
+    left_video = left_video or file
+    if not (left_video or right_video):
+        raise HTTPException(status_code=422, detail="Bài nộp cần ít nhất một video.")
+    if current_user.role == UserRole.COACH and current_user.id != exercise.created_by:
+        raise HTTPException(status_code=403, detail="Bạn không thể nộp bài tập của huấn luyện viên khác.")
+    for video in (left_video, right_video):
+        if video:
+            await validate_video_file(video)
 
     service = SubmissionService(db)
-    submission = service.submit_exercise(
-        exercise_id=exercise_id,
-        student_id=current_user.id,
-        video_path=normalized_video_path
-    )
+    if share_to_class_feed:
+        post = PostService(db).add_post(
+            current_user, described.strip() or f"Bài nộp thực hành: {exercise.title}",
+            left_video, right_video, course_id=exercise.course_id, exercise_id=exercise.id,
+            legacy_ids=True,
+        )
+        return service.get_submission_detail(post.submission_id)
+
+    prefix = f"user_{current_user.id}_ex_{exercise_id}"
+    primary_path = save_video_upload(left_video or right_video, prefix)
+    try:
+        right_path = save_video_upload(right_video, f"{prefix}_right") if left_video and right_video else None
+    except Exception:
+        Path(to_fs(primary_path)).unlink(missing_ok=True)
+        raise
+    submission = service.submit_exercise(exercise_id, current_user.id, primary_path, right_video_path=right_path)
+    if exercise.created_by != current_user.id:
+        NotificationService(db).notify(
+            exercise.created_by, "submission_private", "Học viên nộp bài",
+            f"{current_user.full_name or current_user.username} vừa nộp bài tập của bạn.",
+            submission.id, current_user.id,
+        )
     return submission
 
 @router.get("/my-history", response_model=List[SubmissionResponse])

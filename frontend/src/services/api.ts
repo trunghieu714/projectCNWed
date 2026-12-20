@@ -73,6 +73,11 @@ export async function call<T = any>(name: string, params: Params = {}, opts: { a
 
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;
+  if (axios.isAxiosError(err)) {
+    const detail = err.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+    if (typeof detail?.message === "string") return detail.message;
+  }
   return MESSAGES.server;
 }
 

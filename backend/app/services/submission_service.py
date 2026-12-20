@@ -41,11 +41,9 @@ class SubmissionService:
         submission = self.sub_repo.create(
             exercise_id=exercise_id,
             student_id=student_id,
-            video_url=video_path
+            video_url=video_path,
+            right_video_url=right_video_path,
         )
-        if right_video_path:
-            submission.student_video_right_url = right_video_path
-            self.db.commit()
 
         # 3. Liên kết ngay với SocialPost nếu có (để Auto-comment bot nhận diện đúng bài đăng)
         if post_id:

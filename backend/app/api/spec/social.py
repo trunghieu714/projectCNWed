@@ -4,7 +4,7 @@ delete_message, delete_conversation."""
 from fastapi import APIRouter, Depends
 
 from ...core.errors import ApiError, ok, param_invalid
-from ...models.entities import Notification, User
+from ...models.entities import Notification, SocialPost, Submission, User
 from ...services.chat_service import ChatService
 from ...services.notification_service import NotificationService
 from ...services.serializers import iso, user_brief
@@ -20,10 +20,18 @@ def get_notification(ctx: Ctx = Depends(get_ctx)):
     q = ctx.db.query(Notification).filter(Notification.user_id == user.id)
     rows = q.order_by(Notification.id.desc()).offset(index).limit(count).all()
     unread = q.filter(Notification.is_read.is_(False)).count()
+    score_post_ids = {n.object_id for n in rows if n.type == "score" and n.object_id}
+    legacy_scores = {}
+    if score_post_ids:
+        legacy_scores = dict(ctx.db.query(SocialPost.id, Submission.id)
+                             .join(Submission, SocialPost.submission_id == Submission.id)
+                             .filter(SocialPost.id.in_(score_post_ids), Submission.student_id == user.id).all())
     return ok({
         "notifications": [{
             "notification_id": n.id, "id": n.id, "type": n.type, "object_id": n.object_id, "title": n.title,
             "body": n.body, "created": iso(n.created_at), "read": n.is_read,
+            "submission_id": n.object_id if n.type == "score_result" else
+            legacy_scores.get(n.object_id) if n.type == "score" else None,
             "actor": user_brief(ctx.db.get(User, n.actor_id)) if n.actor_id else None,
         } for n in rows],
         "badge": unread,

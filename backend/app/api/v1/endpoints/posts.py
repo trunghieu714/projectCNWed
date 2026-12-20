@@ -77,6 +77,8 @@ def _create_feed_post(
         if exercise and exercise.id != submission.exercise_id:
             raise param_invalid("Bài nộp không thuộc bài tập đã chọn.")
         exercise = submission.exercise
+        if not exercise or exercise.course_id is None:
+            raise param_invalid("Chỉ có thể chia sẻ bài nộp vào bảng tin của lớp.")
     if exercise:
         if course_id is not None and course_id != exercise.course_id:
             raise param_invalid("Bài tập không thuộc lớp đã chọn.")

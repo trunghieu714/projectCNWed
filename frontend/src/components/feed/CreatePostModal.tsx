@@ -61,7 +61,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
   const [video, setVideo] = useState<File>();
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const title = courseId ? "Đăng lên Bảng tin lớp" : "Đăng lên Bảng tin";
+  const title = courseId || defaultSubmissionId ? "Đăng lên Bảng tin lớp" : "Đăng lên Bảng tin";
   const hasMedia = images.length > 0 || Boolean(video);
   const canPost = Boolean(content.trim() || hasMedia || submissionId);
 

@@ -49,6 +49,7 @@ export interface SpecPost {
   lecturer?: UserBrief | null;
   course_id?: number | null;
   internal_course_id?: number | null;
+  internal_exercise_id?: number | null;
   exercise_id?: number | null;
   is_exercise: boolean;
   submission_id?: number | null;
@@ -119,6 +120,7 @@ export interface NotificationItem {
   id: number;
   type: string;
   object_id?: number | null;
+  submission_id?: number | null;
   title: string;
   body?: string | null;
   created: string;

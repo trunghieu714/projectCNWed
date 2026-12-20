@@ -3,17 +3,19 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeftRight, Film, Trash2, Upload } from "lucide-react";
 import { call, errorMessage, mediaUrl } from "../../services/api";
+import { submissionService } from "../../services/apiClient";
 import { countWords, MAX_WORDS, videoError } from "../../lib/validation";
 import { useAuth } from "../../context/AuthContext";
 import { SpecPost } from "../../types/spec";
 import { Avatar, ErrorBox, Modal, Spinner } from "../common/ui";
+import { SubmissionVisibility } from "../exercise/SubmissionVisibility";
 
 type Mode = "create" | "submit" | "edit";
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  onDone: (postId: number) => void;
+  onDone: (id: number) => void;
   mode?: Mode;
   /** submit: bài tập (bài viết của GV) mà HV nộp; edit: bài đang sửa */
   post?: SpecPost | null;
@@ -50,12 +52,14 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
   const [right, setRight] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [shareToClassFeed, setShareToClassFeed] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
     setLeft(null);
     setRight(null);
+    setShareToClassFeed(false);
     setDescribed(mode === "edit" && post ? post.described.replace(/^(#(course|exercise)_\d+\s*)+/, "") : "");
   }, [open, mode, post]);
 
@@ -71,7 +75,7 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (words > MAX_WORDS) return setError(`Nội dung vượt quá ${MAX_WORDS} từ.`);
+    if ((mode !== "submit" || shareToClassFeed) && words > MAX_WORDS) return setError(`Nội dung vượt quá ${MAX_WORDS} từ.`);
     if (mode === "submit" && !left && !right) return setError("Bài nộp cần ít nhất 01 video (tối đa 02 góc quay).");
     if (mode === "create" && !described.trim() && !left && !right) return setError("Hãy viết nội dung hoặc chọn video.");
     setBusy(true);
@@ -82,13 +86,20 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
         const indices = `${left ? "L" : ""}${right ? "R" : ""}`;
         await call("edit_post", { id: post.id, described, video_indices: indices || undefined, left_video: left, right_video: right });
         onDone(post.id);
+      } else if (mode === "submit") {
+        if (!post?.internal_exercise_id) {
+          setError("Không tìm thấy bài tập để nộp.");
+          return;
+        }
+        const submission = await submissionService.submitExercise(post.internal_exercise_id, {
+          left, right, shareToClassFeed, caption: described,
+        });
+        onDone(submission.id);
       } else {
         const data = await call<any>("add_post", {
           described,
           left_video: left,
           right_video: right,
-          exercise_id: mode === "submit" ? post?.id : undefined,
-          course_id: mode === "submit" ? post?.author.id : undefined,
           device_master: "web",
           device_slave: left && right ? "web-2" : undefined,
         });
@@ -109,7 +120,9 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
           <Avatar src={user?.avatar_url} name={user?.username} />
           <div>
             <div className="font-semibold">{user?.full_name || user?.username}</div>
-            <div className="text-xs text-ui-textSecondary">Công khai{mode === "submit" && post ? ` · Bài tập #${post.id} của ${post.author.name}` : ""}</div>
+            <div className="text-xs text-ui-textSecondary">
+              {mode === "submit" && post ? `Bài tập #${post.id} của ${post.author.name}` : mode === "create" ? "Công khai" : null}
+            </div>
           </div>
         </div>
         {mode === "create" && isCoach && (
@@ -117,14 +130,17 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
             Bài đăng có video của giáo viên là <b>video chuẩn</b> (bài tập) dùng làm đáp án chấm điểm cho học viên.
           </p>
         )}
+        {mode === "submit" && <SubmissionVisibility share={shareToClassFeed} onChange={setShareToClassFeed} disabled={busy} />}
+        {(mode !== "submit" || shareToClassFeed) && <>
         <textarea
           value={described}
           onChange={(e) => setDescribed(e.target.value)}
           rows={4}
           className="w-full resize-none text-lg outline-none placeholder-ui-textMuted"
-          placeholder={mode === "submit" ? "Ghi chú cho bài nộp của bạn..." : `${user?.username || "Bạn"} ơi, bạn đang tập động tác gì?`}
+          placeholder={mode === "submit" ? "Nội dung bài đăng (không bắt buộc)" : `${user?.username || "Bạn"} ơi, bạn đang tập động tác gì?`}
         />
         <div className={`text-right text-xs ${words > MAX_WORDS ? "text-ui-red" : "text-ui-textMuted"}`}>{words}/{MAX_WORDS} từ</div>
+        </>}
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
           <VideoSlot label="Góc quay trái" file={left} currentUrl={mode === "edit" ? post?.video_left_url : null}
@@ -137,7 +153,7 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
             onPick={(f) => pick("R", f)} onClear={() => setRight(null)} />
         </div>
         <p className="text-xs text-ui-textSecondary">
-          Chọn một video hoặc hai góc quay cùng lúc. Nếu chọn hai video, hệ thống sẽ ghép chúng thành một.
+          {mode === "submit" ? "Chọn một hoặc hai góc quay để AI chấm." : "Chọn một video hoặc hai góc quay cùng lúc. Nếu chọn hai video, hệ thống sẽ ghép chúng thành một."}
         </p>
         {error && <ErrorBox message={error} />}
         <button className="btn-primary w-full py-2.5" disabled={busy}>

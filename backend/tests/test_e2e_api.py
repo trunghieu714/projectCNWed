@@ -8,7 +8,7 @@ from main import app
 from app.core.database import Base, SessionLocal, engine, init_db
 from app.core.security import create_access_token
 from app.core.text_rules import PASSWORD_INVALID_MSG
-from app.models.entities import Course, CourseMember, EnrollmentStatus, Exercise, SocialPost, Submission, UserRole
+from app.models.entities import Course, CourseMember, EnrollmentStatus, Exercise, Notification, SocialPost, Submission, UserRole
 from app.repositories.user_repository import UserRepository
 
 client = TestClient(app)
@@ -193,6 +193,68 @@ def test_rest_submission_access_is_limited_to_owner_teacher_and_admin(tmp_path, 
     for url in (detail_url, preview_url, exercise_url):
         assert client.get(url).status_code == 401
     assert client.get("/api/v1/submissions/-1", headers=headers["owner"]).status_code == 404
+
+@pytest.mark.parametrize("share", [False, True])
+def test_submission_visibility_and_score_notification(share):
+    with SessionLocal() as db:
+        repo = UserRepository(db)
+        users = {name: repo.create(username=f"visibility_{share}_{name}", role=role, password="Abc123")
+                 for name, role in (("teacher", UserRole.COACH), ("owner", UserRole.STUDENT),
+                                    ("peer", UserRole.STUDENT), ("outsider", UserRole.STUDENT))}
+        course = Course(title="Lớp kiểm thử quyền riêng tư", teacher_id=users["teacher"].id)
+        db.add(course)
+        db.flush()
+        course_id = course.id
+        db.add_all(CourseMember(course_id=course_id, student_id=users[name].id) for name in ("owner", "peer"))
+        coach_path = f"storage/coach_samples/visibility_{share}.mp4"
+        os.makedirs(os.path.dirname(coach_path), exist_ok=True)
+        video = make_video_bytes(seconds=2)
+        with open(coach_path, "wb") as f:
+            f.write(video)
+        exercise = Exercise(title="Bài tập riêng tư", category="general", course_id=course_id,
+                            coach_video_url=f"/{coach_path}", created_by=users["teacher"].id)
+        db.add(exercise)
+        db.commit()
+        exercise_id = exercise.id
+        owner_id = users["owner"].id
+        tokens = {name: create_access_token(user.id, user.role.value) for name, user in users.items()}
+        headers = {name: {"Authorization": f"Bearer {token}"} for name, token in tokens.items()}
+
+    response = client.post("/api/v1/submissions/submit", headers=headers["owner"],
+                           data={"exercise_id": exercise_id, "share_to_class_feed": str(share).lower()},
+                           files={"left_video": ("left.mp4", video, "video/mp4"),
+                                  "right_video": ("right.mp4", video, "video/mp4")})
+    assert response.status_code == 202, response.text
+    submitted = response.json()
+    submission_id = submitted["id"]
+    assert submitted["status"] == "COMPLETED"
+    assert submitted["feedback_text"]
+    assert submitted["score"] is not None
+    result_url = f"/api/v1/submissions/{submission_id}"
+    course_url = f"/api/v1/courses/{course_id}/feed"
+    assert client.get(result_url, headers=headers["teacher"]).status_code == 200
+    assert client.get(result_url, headers=headers["peer"]).status_code == 403
+    for url in (submitted["student_video_url"], submitted["student_video_right_url"]):
+        assert client.get(url, headers=headers["teacher"]).status_code == 200
+        assert client.get(url, headers=headers["peer"]).status_code == (200 if share else 403)
+        assert client.get(url, headers=headers["outsider"]).status_code == 403
+    assert client.get(submitted["report_html_url"], headers=headers["peer"]).status_code == 403
+    assert client.get(course_url, headers=headers["outsider"]).status_code != 200
+    feed_posts = client.get(course_url, headers=headers["peer"]).json()
+    assert any(p["submission_id"] == submission_id for p in feed_posts) == share
+    assert all(p["submission_id"] != submission_id for p in client.get("/api/v1/posts/", headers=headers["owner"]).json())
+    with SessionLocal() as db:
+        post = db.query(SocialPost).filter_by(submission_id=submission_id).one_or_none()
+        assert (post is not None) == share
+        if post:
+            db.add(Notification(user_id=owner_id, type="score", object_id=post.id, title="Điểm cũ"))
+            db.commit()
+
+    notifications = client.post("/api/get_notification", data={"token": tokens["owner"]}).json()["data"]["notifications"]
+    assert any(n["type"] == "score_result" and n["submission_id"] == submission_id for n in notifications)
+    if share:
+        assert any(n["type"] == "score" and n["submission_id"] == submission_id for n in notifications)
+
 
 def test_full_api_workflow():
     # 1. Test Root Endpoint

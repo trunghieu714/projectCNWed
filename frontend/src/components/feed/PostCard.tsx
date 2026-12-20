@@ -441,7 +441,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
 
       {/* Nộp bài (HV) / Sửa bài (video_indices) */}
       <VideoPostModal open={modal === "submit"} mode="submit" post={post as any} onClose={() => setModal(null)}
-        onDone={(id) => router.push(`/posts/${id}`)} />
+        onDone={(id) => router.push(`/submissions/${id}`)} />
       <VideoPostModal open={modal === "edit"} mode="edit" post={post as any} onClose={() => setModal(null)} onDone={reload} />
 
       <Modal open={modal === "report"} onClose={() => setModal(null)} title="Báo cáo bài viết">

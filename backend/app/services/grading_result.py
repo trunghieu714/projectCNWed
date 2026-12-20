@@ -124,8 +124,8 @@ def apply_result_zip(db: Session, post: SocialPost, data: bytes) -> Dict[str, An
                       content=score_comment_text(score, feedback), score=score, detail_mistakes=report_html)
     db.add(comment)
     db.commit()
-    NotificationService(db).notify(sub.student_id, "score", "Đã có kết quả chấm điểm",
-                                   f"Bài nộp của bạn đạt {score:.1f}/100 điểm.", object_id=post.id)
+    NotificationService(db).notify(sub.student_id, "score_result", "Đã có kết quả chấm điểm",
+                                   f"Bài nộp của bạn đạt {score:.1f}/100 điểm.", object_id=sub.id)
     return {"id": post.id, "submission_id": sub.id, "score": score, "comment_id": comment.id,
             "url": to_url(zip_path(sub.id))}
 

@@ -15,11 +15,13 @@ class SubmissionRepository:
     def get_by_exercise(self, exercise_id: int, skip: int = 0, limit: int = 50) -> List[Submission]:
         return self.db.query(Submission).filter(Submission.exercise_id == exercise_id).order_by(Submission.created_at.desc()).offset(skip).limit(limit).all()
 
-    def create(self, exercise_id: int, student_id: int, video_url: str) -> Submission:
+    def create(self, exercise_id: int, student_id: int, video_url: str,
+               right_video_url: Optional[str] = None) -> Submission:
         submission = Submission(
             exercise_id=exercise_id,
             student_id=student_id,
             student_video_url=video_url,
+            student_video_right_url=right_video_url,
             status=SubmissionStatus.PENDING
         )
         self.db.add(submission)

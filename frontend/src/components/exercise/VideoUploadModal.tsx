@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useRef } from "react";
-import { X, UploadCloud, Film, AlertCircle, CheckCircle2, Loader2, Video, Hash } from "lucide-react";
+import React, { useState, useRef, useEffect } from "react";
+import { X, UploadCloud, AlertCircle, Loader2, Video } from "lucide-react";
 import { Exercise } from "../../types/exercise";
-import { postService } from "../../services/apiClient";
+import { submissionService } from "../../services/apiClient";
+import { errorMessage as uploadErrorMessage } from "../../services/api";
+import { SubmissionVisibility } from "./SubmissionVisibility";
 import { useRouter } from "next/navigation";
 
 interface VideoUploadModalProps {
@@ -22,13 +24,18 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
   const [described, setDescribed] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [shareToClassFeed, setShareToClassFeed] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setLeftFile(null);
+    setRightFile(null);
+    setDescribed("");
+    setErrorMessage(null);
+    setShareToClassFeed(false);
+  }, [isOpen, exercise.id]);
 
   if (!isOpen) return null;
-
-  const autoHashtags = exercise.course_id
-    ? `#course_${exercise.course_id} #exercise_${exercise.id}`
-    : `#exercise_${exercise.id}`;
 
   const validateFile = (file: File): string | null => {
     const allowedExts = [".mp4", ".mov", ".avi", ".webm", ".mkv"];
@@ -68,6 +75,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
     // Slide 6: Học viên được phép nộp 1 video hoặc cả 2 video
     if (!leftFile && !rightFile) {
       setErrorMessage("Vui lòng chọn ít nhất 01 video bài tập để nộp.");
@@ -78,31 +86,14 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
     setErrorMessage(null);
 
     try {
-      const formData = new FormData();
-      if (leftFile) formData.append("left_video", leftFile);
-      if (rightFile) formData.append("right_video", rightFile);
-      formData.append("described", described || `Bài nộp thực hành: ${exercise.title}`);
-      if (exercise.course_id) {
-        formData.append("course_id", exercise.course_id.toString());
-      }
-      formData.append("exercise_id", exercise.id.toString());
-
-      const res = await postService.addPostWithVideos(formData);
-      setSuccessMessage("Đăng bài nộp thành công! Hệ thống AI đang chấm ngầm và sẽ tự động comment kết quả.");
-      
-      setTimeout(() => {
-        onClose();
-        if (res?.submission_id) {
-          router.push(`/submissions/${res.submission_id}`);
-        } else {
-          router.push("/feed");
-        }
-      }, 1500);
-
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      const msg = typeof detail === "object" ? detail.message : detail || "Nộp bài thất bại. Vui lòng thử lại.";
-      setErrorMessage(msg);
+      const submission = await submissionService.submitExercise(exercise.id, {
+        left: leftFile, right: rightFile, shareToClassFeed, caption: described,
+      });
+      onClose();
+      router.push(`/submissions/${submission.id}`);
+    } catch (err) {
+      setErrorMessage(uploadErrorMessage(err));
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -112,6 +103,8 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
       <div className="card relative max-h-[90dvh] w-full max-w-xl overflow-y-auto p-6 shadow-pop">
         <button
           onClick={onClose}
+          disabled={isSubmitting}
+          aria-label="Đóng cửa sổ nộp bài"
           className="absolute top-5 right-5 text-ui-textMuted hover:text-ui-text transition p-1 hover:bg-ui-hover rounded-full"
         >
           <X className="w-5 h-5" />
@@ -122,28 +115,25 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
             <UploadCloud className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-ui-text">Nộp Bài Tập Điều Lệnh</h2>
+            <h2 className="text-lg font-bold text-ui-text">Nộp bài để AI chấm</h2>
             <p className="text-xs text-ui-textMuted">{exercise.title}</p>
           </div>
         </div>
 
-        {/* Auto Hashtags Display */}
-        <div className="mb-4 flex items-center gap-2 bg-ui-hover px-3.5 py-2 rounded-xl border border-ui-border">
-          <Hash className="w-4 h-4 text-ui-accent shrink-0" />
-          <span className="text-xs text-ui-accent font-mono font-medium">{autoHashtags}</span>
-          <span className="text-[11px] text-ui-textMuted ml-auto">(Hệ thống tự động gắn)</span>
+        <div className="mb-4">
+          <SubmissionVisibility share={shareToClassFeed} onChange={setShareToClassFeed} disabled={isSubmitting} />
         </div>
 
-        {/* Mô tả bài viết */}
-        <div className="mb-4">
-          <label className="block text-xs font-semibold text-ui-textSecondary mb-1.5">Ghi chú / Cảm nghĩ luyện tập</label>
+        {shareToClassFeed && <label className="mb-4 block text-xs font-semibold text-ui-textSecondary">
+          Nội dung bài đăng (không bắt buộc)
           <textarea
             value={described}
+            disabled={isSubmitting}
             onChange={(e) => setDescribed(e.target.value)}
             placeholder="Chia sẻ kinh nghiệm hoặc lưu ý trong quá trình thực hiện động tác..."
             className="w-full bg-ui-subtle border border-ui-divider rounded-xl px-3.5 py-2.5 text-xs text-ui-text focus:outline-none focus:border-ui-accentHover resize-none h-18"
           />
-        </div>
+        </label>}
 
         {/* Khu vực chọn 2 góc quay (Left & Right) */}
         <div className="grid grid-cols-2 gap-3 mb-5">
@@ -183,12 +173,6 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({ exercise, is
           <div className="mb-4 flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-ui-red text-xs">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
-          </div>
-        )}
-        {successMessage && (
-          <div className="mb-4 flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-ui-green text-xs">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{successMessage}</span>
           </div>
         )}
 

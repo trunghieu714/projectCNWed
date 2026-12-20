@@ -17,7 +17,7 @@ export default function SubmissionResultPage() {
   const params = useParams();
   const router = useRouter();
   const submissionId = Number(params?.id);
-  const { isAuthenticated, isLoading: isCheckingSession, openAuth } = useAuth();
+  const { isAuthenticated, isLoading: isCheckingSession, openAuth, tokenData } = useAuth();
 
   const [submission, setSubmission] = useState<SubmissionResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -167,13 +167,13 @@ export default function SubmissionResultPage() {
               Xem khung xương 3D & chi tiết lỗi
             </a>
           )}
-          <button
+          {tokenData?.user_id === submission.student_id && <button
             onClick={() => setIsShareModalOpen(true)}
             className="btn-primary"
           >
             <Share2 className="w-4 h-4" />
-            Chia Sẻ Lên Mạng Xã Hội
-          </button>
+            Chia sẻ lên Bảng tin lớp
+          </button>}
         </div>
       </div>
 

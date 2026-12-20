@@ -139,10 +139,18 @@ export const courseService = {
 
 // 4. Submission Services
 export const submissionService = {
-  async submitExercise(exerciseId: number, videoFile: File): Promise<SubmissionResponse> {
+  async submitExercise(exerciseId: number, options: {
+    left: File | null;
+    right: File | null;
+    shareToClassFeed: boolean;
+    caption: string;
+  }): Promise<SubmissionResponse> {
     const formData = new FormData();
     formData.append("exercise_id", exerciseId.toString());
-    formData.append("file", videoFile);
+    if (options.left) formData.append("left_video", options.left);
+    if (options.right) formData.append("right_video", options.right);
+    formData.append("share_to_class_feed", String(options.shareToClassFeed));
+    if (options.shareToClassFeed) formData.append("described", options.caption);
 
     const response = await apiClient.post<SubmissionResponse>("/submissions/submit", formData, {
       headers: {

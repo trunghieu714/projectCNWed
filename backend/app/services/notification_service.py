@@ -25,7 +25,8 @@ _firebase_failed = False
 TYPE_TO_SETTING = {
     "like": "like_comment", "comment": "like_comment", "new_post": "new_post",
     "submission": "new_post", "message": "message", "enrollment_request": "enrollment",
-    "enrollment_result": "enrollment", "score": "score", "login_other_device": None,
+    "enrollment_result": "enrollment", "score": "score", "score_result": "score",
+    "submission_private": "new_post", "login_other_device": None,
 }
 SOUND_FILES = {1: "default", 2: "voice_notification"}
 
