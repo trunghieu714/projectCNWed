@@ -79,10 +79,10 @@ def read_result_zip(data: bytes) -> Tuple[str, Dict[str, Any], Optional[bytes]]:
 def score_comment_text(score: float, feedback: str) -> str:
     rating = "XUẤT SẮC" if score >= 90 else ("ĐẠT YÊU CẦU" if score >= 75 else "CẦN LUYỆN TẬP THÊM")
     return (
-        f"🤖 [KẾT QUẢ ĐÁNH GIÁ ĐỘNG TÁC TỰ ĐỘNG - AI BOT]\n"
-        f"⭐ Điểm số: {score:.1f}/100 ({rating})\n"
-        f"📋 Nhận xét: {feedback}\n"
-        f"🎬 Video đối chiếu: Đã đồng bộ side-by-side theo warping path DTW. Xem báo cáo chi tiết lỗi bên dưới."
+        f"KẾT QUẢ ĐÁNH GIÁ ĐỘNG TÁC TỰ ĐỘNG\n"
+        f"Điểm số: {score:.1f}/100 ({rating})\n"
+        f"Nhận xét: {feedback}\n"
+        f"Video đối chiếu: Đã đồng bộ hai video theo DTW. Xem báo cáo chi tiết lỗi bên dưới."
     )
 
 def apply_result_zip(db: Session, post: SocialPost, data: bytes) -> Dict[str, Any]:

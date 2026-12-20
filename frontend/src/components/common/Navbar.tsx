@@ -1,257 +1,170 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Dumbbell, Newspaper, LogIn, LogOut, Menu, X, GraduationCap, Plus, Search, Settings, Shield } from "lucide-react";
+import { Activity, Dumbbell, GraduationCap, LogIn, LogOut, Menu, Newspaper, Plus, Search, Settings, Shield, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { CreateExerciseModal } from "../exercise/CreateExerciseModal";
 import { NotificationBell } from "./NotificationBell";
 import { ChatBell } from "./ChatDock";
+import { Avatar } from "./ui";
 
-export const Navbar: React.FC = () => {
+export function Navbar() {
   const pathname = usePathname();
   const { user, tokenData, isAuthenticated, isCoach, isAdmin, logout, openAuth } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isExerciseModalOpen, setIsExerciseModalOpen] = useState(false);
-  const iconLinks = [
-    { href: "/search", label: "Tìm kiếm", icon: Search, count: 0 },
-    { href: "/settings", label: "Cài đặt", icon: Settings, count: 0 },
-    ...(isAdmin ? [{ href: "/admin", label: "Quản trị", icon: Shield, count: 0 }] : []),
-  ];
-
-  // Dynamic Navigation Links theo vai trò
-  const navLinks = [
+  const accountName = user?.full_name || user?.username || tokenData?.username || "";
+  const roleLabel = isAdmin ? "Quản trị viên" : isCoach ? "Huấn luyện viên" : "Học viên";
+  const profileUrl = `/profile/${user?.id || tokenData?.user_id}`;
+  const pages = [
     { href: "/feed", label: "Bảng tin", icon: Newspaper },
-    {
-      href: "/courses",
-      label: isCoach ? "Lớp Giảng Dạy" : "Khóa Học",
-      icon: GraduationCap,
-    },
-    {
-      href: "/exercises",
-      label: isCoach ? "Quản Lý Bài Tập" : "Luyện Tập & Nộp Bài",
-      icon: Dumbbell,
-    },
+    { href: "/courses", label: isCoach ? "Lớp giảng dạy" : "Khóa học", icon: GraduationCap },
+    { href: "/exercises", label: isCoach ? "Quản lý bài tập" : "Luyện tập & nộp bài", icon: Dumbbell },
+  ];
+  const search = { href: "/search", label: "Tìm kiếm", icon: Search };
+  const settings = [
+    { href: "/settings", label: "Cài đặt", icon: Settings },
+    ...(isAdmin ? [{ href: "/admin", label: "Quản trị", icon: Shield }] : []),
   ];
 
-  const isNavActive = (href: string) => pathname === href || pathname?.startsWith(`${href}/`) ||
-    (href === "/feed" && pathname?.startsWith("/posts/"));
+  function isActive(href: string) {
+    return pathname === href || pathname.startsWith(href + "/") ||
+      (href === "/feed" && pathname.startsWith("/posts/"));
+  }
+
+  function showExerciseModal() {
+    setMobileMenuOpen(false);
+    setIsExerciseModalOpen(true);
+  }
+
+  function renderTool({ href, label, icon: Icon }: typeof search) {
+    const active = isActive(href);
+    return (
+      <Link key={href} href={href} title={label} aria-label={label} aria-current={active ? "page" : undefined}
+        className={`rounded-lg border p-2 ${active ? "border-ui-accentBorder bg-ui-accentSoft text-ui-accent" : "border-transparent text-ui-textMuted hover:bg-ui-hover hover:text-ui-text"}`}>
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    );
+  }
 
   return (
     <>
-      <nav className="sticky top-0 z-50 border-b border-ui-divider bg-ui-card/95 text-ui-text backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between gap-2">
-            {/* Logo Brand */}
-            <Link href="/feed" aria-label="MotionAI Coach – Bảng tin" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ui-accent">
-                <Activity className="w-5 h-5 text-white" />
-              </div>
-              <span className="whitespace-nowrap text-base md:hidden xl:inline">
-                MotionAI Coach
+      <nav aria-label="Điều hướng chính" className="sticky top-0 z-50 border-b border-ui-divider bg-ui-card/95 text-ui-text backdrop-blur-md">
+        <div className="mx-auto max-w-[90rem] px-3 sm:px-6">
+          <div className="flex h-16 items-center gap-2 lg:gap-5">
+            <Link href="/feed" onClick={() => setMobileMenuOpen(false)} aria-label="MotionAI Coach – Bảng tin"
+              className="flex min-w-0 items-center gap-2 font-bold tracking-tight lg:shrink-0">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ui-accent text-white">
+                <Activity className="h-5 w-5" aria-hidden="true" />
               </span>
+              <span className="truncate">MotionAI Coach</span>
             </Link>
 
-            {/* Desktop Nav Items */}
-            <div className="hidden md:flex items-center gap-1">
-              {navLinks.map((link) => {
-                const Icon = link.icon;
-                const isActive = isNavActive(link.href);
+            <div className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex xl:gap-2">
+              {pages.map(({ href, label, icon: Icon }) => {
+                const active = isActive(href);
                 return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    title={link.label}
-                    aria-label={link.label}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
-                      isActive
-                        ? "bg-ui-accentSoft font-semibold text-ui-accent"
-                        : "text-ui-textSecondary hover:text-ui-text hover:bg-ui-hover"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span className={link.href === "/feed" ? "whitespace-nowrap" : "hidden whitespace-nowrap xl:inline"}>{link.label}</span>
+                  <Link key={href} href={href} aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium xl:px-3 ${active ? "bg-ui-accentSoft font-semibold text-ui-accent" : "text-ui-textSecondary hover:bg-ui-hover hover:text-ui-text"}`}>
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{label}
                   </Link>
                 );
               })}
             </div>
 
-            {isAuthenticated && <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0"><ChatBell /><NotificationBell /></div>}
-
-            {/* User Auth Section */}
-            <div className="hidden md:flex items-center gap-3">
-              {isAuthenticated && (user || tokenData) ? (
-                <div className="flex items-center gap-3">
-                  {/* Tìm kiếm, tin nhắn, thông báo, cài đặt, quản trị */}
-                  <div className="flex items-center gap-1">
-                    {iconLinks.map(({ href, label, icon: Icon, count }) => (
-                      <Link
-                        key={href}
-                        href={href}
-                        title={label}
-                        aria-label={label}
-                        className={`relative p-2 rounded-lg transition border ${
-                          pathname?.startsWith(href)
-                            ? "bg-ui-accentSoft text-ui-accent border-ui-accentBorder"
-                            : "border-transparent text-ui-textMuted hover:bg-ui-hover hover:text-ui-text"
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        {count > 0 && (
-                          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] rounded-full bg-ui-red px-1 text-center text-[10px] font-bold leading-[18px] text-white">
-                            {count > 99 ? "99+" : count}
-                          </span>
-                        )}
-                      </Link>
-                    ))}
+            <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0 lg:gap-3">
+              {isAuthenticated ? (
+                <>
+                  <div className="flex items-center gap-0.5 lg:gap-1">
+                    <div className="hidden lg:flex">{renderTool(search)}</div>
+                    <ChatBell />
+                    <NotificationBell />
+                    <div className="hidden items-center gap-1 lg:flex">{settings.map(renderTool)}</div>
                   </div>
-
-                  {/* Nút đăng bài mẫu nhanh dành riêng cho Huấn Luyện Viên */}
-                  {isCoach && (
-                    <button
-                      onClick={() => setIsExerciseModalOpen(true)}
-                      className="btn-primary whitespace-nowrap"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Đăng bài mẫu
+                  <div className="hidden items-center gap-1 border-l border-ui-divider pl-2 lg:flex">
+                    {isCoach && (
+                      <button type="button" onClick={showExerciseModal} aria-label="Đăng bài mẫu" title="Đăng bài mẫu"
+                        className="flex items-center gap-1.5 rounded-lg bg-ui-accent px-2.5 py-2 text-sm font-semibold text-white hover:bg-ui-accentHover">
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span className="hidden whitespace-nowrap xl:inline">Đăng bài mẫu</span>
+                      </button>
+                    )}
+                    <Link href={profileUrl} aria-label="Trang cá nhân" title={accountName}
+                      className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-ui-hover xl:px-2">
+                      <Avatar src={user?.avatar_url} name={accountName} size={30} />
+                      <span className="hidden max-w-36 min-w-0 leading-tight xl:block">
+                        <span className="block truncate text-xs font-semibold">{accountName}</span>
+                        <span className="block text-[11px] text-ui-textMuted">{roleLabel}</span>
+                      </span>
+                    </Link>
+                    <button type="button" onClick={logout} aria-label="Đăng xuất" title="Đăng xuất"
+                      className="rounded-lg p-2 text-ui-textMuted hover:bg-rose-50 hover:text-ui-red">
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
                     </button>
-                  )}
-
-                  {/* Huy hiệu vai trò nổi bật (bấm để vào trang cá nhân) */}
-                  <Link
-                    href={`/profile/${user?.id || tokenData?.user_id}`}
-                    title="Trang cá nhân"
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${
-                      isCoach
-                        ? "bg-amber-50 border-amber-200 text-ui-orange shadow-sm shadow-amber-500/10"
-                        : "bg-emerald-50 border-emerald-200 text-ui-green shadow-sm shadow-emerald-500/10"
-                    }`}
-                  >
-                    <span className="text-sm">{isCoach ? "🎖️" : "🎓"}</span>
-                    <span className="hidden max-w-32 truncate font-semibold text-ui-text 2xl:inline">
-                      {user?.full_name || user?.username || tokenData?.username}
-                    </span>
-                    <span
-                      className={`whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
-                        isCoach ? "bg-amber-50 text-ui-orange" : "bg-emerald-50 text-ui-green"
-                      }`}
-                    >
-                      {isAdmin ? "Quản Trị" : isCoach ? "Huấn Luyện Viên" : "Học Viên"}
-                    </span>
-                  </Link>
-
-                  <button
-                    onClick={logout}
-                    className="rounded-lg p-2 text-ui-textMuted transition hover:bg-rose-50 hover:text-ui-red"
-                    title="Đăng xuất"
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
-                </div>
+                  </div>
+                </>
               ) : (
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => openAuth()}
-                  className="btn-primary"
-                >
-                  <LogIn className="w-4 h-4" />
-                  Đăng nhập
+                <button type="button" onClick={() => openAuth()} className="btn-primary">
+                  <LogIn className="h-4 w-4" aria-hidden="true" /> Đăng nhập
                 </button>
               )}
-            </div>
 
-            {/* Mobile Menu Button */}
-            <div className="flex md:hidden">
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
-                aria-expanded={mobileMenuOpen}
-                className="p-2 rounded-lg bg-ui-hover text-ui-textMuted hover:text-ui-text"
-              >
-                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              <button type="button" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"} aria-expanded={mobileMenuOpen}
+                aria-controls={mobileMenuOpen ? "mobile-navigation" : undefined}
+                className="rounded-lg p-2 text-ui-textMuted hover:bg-ui-hover lg:hidden">
+                {mobileMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Mobile Menu Dropdown */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-b border-ui-divider bg-ui-card px-4 pt-2 pb-4 space-y-2">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={isNavActive(link.href) ? "page" : undefined}
-                className={`block px-3 py-2 rounded-md text-base font-medium ${isNavActive(link.href) ? "bg-ui-accentSoft text-ui-accent" : "text-ui-textSecondary hover:text-ui-text hover:bg-ui-hover"}`}
-              >
-                {link.label}
+          <div id="mobile-navigation" className="max-h-[calc(100dvh-4rem)] space-y-2 overflow-y-auto border-t border-ui-divider bg-ui-card px-4 py-3 lg:hidden">
+            {isAuthenticated && (
+              <Link href={profileUrl} onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl bg-ui-hover p-2.5">
+                <Avatar src={user?.avatar_url} name={accountName} size={36} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{accountName}</span>
+                  <span className="block text-xs text-ui-textMuted">{roleLabel}</span>
+                </span>
               </Link>
-            ))}
-            {isAuthenticated &&
-              [{ href: `/profile/${user?.id || tokenData?.user_id}`, label: "Trang cá nhân", count: 0 }, ...iconLinks].map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between px-3 py-2 rounded-md text-base font-medium text-ui-textSecondary hover:text-ui-text hover:bg-ui-hover"
-                >
-                  {link.label}
-                  {link.count > 0 && <span className="rounded-full bg-ui-red px-2 text-xs font-bold text-white">{link.count}</span>}
-                </Link>
-              ))}
-            {isCoach && (
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setIsExerciseModalOpen(true);
-                }}
-                className="w-full text-left px-3 py-2 rounded-md text-base font-bold text-ui-orange hover:bg-ui-hover"
-              >
-                + Đăng Bài Mẫu Mới (HLV)
-              </button>
             )}
-            {isAuthenticated ? (
-              <button
-                onClick={() => {
-                  logout();
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full text-left px-3 py-2 rounded-md text-base font-medium text-ui-red hover:bg-ui-hover"
-              >
-                Đăng xuất ({user?.username} - {isCoach ? "HLV" : "Học Viên"})
-              </button>
-            ) : (
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  openAuth();
-                }}
-                className="block w-full rounded-md px-3 py-2 text-left text-base font-medium text-ui-accent hover:bg-ui-hover"
-              >
-                Đăng nhập / Đăng ký
-              </button>
+            <div className="space-y-1">
+              {[...pages, ...(isAuthenticated ? [search, ...settings] : [])].map(({ href, label, icon: Icon }) => {
+                const active = isActive(href);
+                return (
+                  <Link key={href} href={href} onClick={() => setMobileMenuOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium ${active ? "bg-ui-accentSoft text-ui-accent" : "text-ui-textSecondary hover:bg-ui-hover"}`}>
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{label}
+                  </Link>
+                );
+              })}
+            </div>
+            {isAuthenticated && (
+              <div className="space-y-1 border-t border-ui-divider pt-2">
+                {isCoach && <button type="button" onClick={showExerciseModal}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold text-ui-accent hover:bg-ui-hover">
+                  <Plus className="h-4 w-4" aria-hidden="true" />Đăng bài mẫu
+                </button>}
+                <button type="button" onClick={() => { setMobileMenuOpen(false); logout(); }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold text-ui-red hover:bg-ui-hover">
+                  <LogOut className="h-4 w-4" aria-hidden="true" />Đăng xuất
+                </button>
+              </div>
             )}
           </div>
         )}
       </nav>
 
-      {/* Modal đăng bài tập mẫu dành cho HLV */}
       {isCoach && (
-        <CreateExerciseModal
-          isOpen={isExerciseModalOpen}
-          onClose={() => setIsExerciseModalOpen(false)}
-          onSuccess={() => {
-            setIsExerciseModalOpen(false);
-            window.location.reload();
-          }}
-        />
+        <CreateExerciseModal isOpen={isExerciseModalOpen} onClose={() => setIsExerciseModalOpen(false)}
+          onSuccess={() => { setIsExerciseModalOpen(false); window.location.reload(); }} />
       )}
     </>
   );
-};
+}

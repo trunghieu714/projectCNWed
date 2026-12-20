@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, MessageSquare, Award, Play, User as UserIcon, Share2, Bot, Send, Video, MoreHorizontal, Pencil, Trash2, Flag, Ban, UploadCloud, FileText, Download, Axis3d } from "lucide-react";
+import { Heart, MessageSquare, Award, Play, User as UserIcon, Share2, Send, Video, MoreHorizontal, Pencil, Trash2, Flag, Ban, UploadCloud } from "lucide-react";
 import { Post, CommentItem } from "../../types/post";
 import { postService } from "../../services/apiClient";
 import { call, errorMessage, mediaUrl } from "../../services/api";
@@ -377,7 +377,6 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
               <div className="flex items-center gap-2 mb-1">
                 {cmt.is_bot_evaluation ? (
                   <span className="inline-flex items-center gap-1 text-[10px] bg-ui-accentSoft text-ui-accent font-bold px-2 py-0.5 rounded-full border border-ui-accentBorder">
-                    <Bot className="w-3 h-3" />
                     AI Auto-Scorer
                   </span>
                 ) : (
@@ -387,13 +386,15 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
                 )}
                 <span className="text-[10px] text-ui-textMuted">{formatDate(cmt.created_at)}</span>
               </div>
-              <p className="whitespace-pre-line leading-relaxed break-words">{emojify(cmt.content)}</p>
+              <p className="whitespace-pre-line leading-relaxed break-words">
+                {cmt.is_bot_evaluation ? cmt.content.replace(/^[\t ]*(?:🤖|⭐|📋|🎬|⚠)\uFE0F?[\t ]*/gm, "") : emojify(cmt.content)}
+              </p>
               {cmt.detail_mistakes && (
                 <button
                   onClick={() => setDetailHtml(cmt.detail_mistakes || null)}
                   className="mt-2 inline-flex items-center gap-1.5 bg-ui-accentSoft hover:bg-ui-accent text-ui-accent hover:text-white border border-ui-accentBorder px-2.5 py-1 rounded-lg font-semibold transition"
                 >
-                  <FileText className="w-3.5 h-3.5" /> Xem chi tiết lỗi
+                  Xem chi tiết lỗi
                 </button>
               )}
               {cmt.is_bot_evaluation && cmt.score != null && (
@@ -402,13 +403,13 @@ export const PostCard: React.FC<PostCardProps> = ({ post: initialPost, onRemoved
                     onClick={toggleSkeleton3D}
                     className="mt-2 ml-2 inline-flex items-center gap-1.5 bg-ui-accentSoft hover:bg-ui-accent text-ui-accent hover:text-white border border-ui-accentBorder px-2.5 py-1 rounded-lg font-semibold transition"
                   >
-                    <Axis3d className="w-3.5 h-3.5" /> {skeletonUrl ? "Ẩn 3D" : "Xem 3D"}
+                    {skeletonUrl ? "Ẩn 3D" : "Xem 3D"}
                   </button>
                   <button
                     onClick={downloadResultZip}
                     className="mt-2 ml-2 inline-flex items-center gap-1.5 bg-ui-accentSoft hover:bg-ui-accent text-ui-accent hover:text-white border border-ui-accentBorder px-2.5 py-1 rounded-lg font-semibold transition"
                   >
-                    <Download className="w-3.5 h-3.5" /> Tải kết quả (.zip)
+                    Tải kết quả (.zip)
                   </button>
                   {skeletonUrl && <div className="mt-3"><Skeleton3DViewer url={skeletonUrl} /></div>}
                 </>

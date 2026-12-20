@@ -109,7 +109,7 @@ export function VideoPostModal({ open, onClose, onDone, mode = "create", post }:
           <Avatar src={user?.avatar_url} name={user?.username} />
           <div>
             <div className="font-semibold">{user?.full_name || user?.username}</div>
-            <div className="text-xs text-ui-textSecondary">🌐 Công khai{mode === "submit" && post ? ` · Bài tập #${post.id} của ${post.author.name}` : ""}</div>
+            <div className="text-xs text-ui-textSecondary">Công khai{mode === "submit" && post ? ` · Bài tập #${post.id} của ${post.author.name}` : ""}</div>
           </div>
         </div>
         {mode === "create" && isCoach && (

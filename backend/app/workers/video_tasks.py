@@ -127,7 +127,7 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
                          json.loads(json.dumps({**detail, "summary": feedback}, default=_json_default)),
                          result.get("fused_video_url"))
 
-        # 🤖 AI AUTO-COMMENT BOT (FAQ Q3 & Slide 42): comment điểm số vào bài viết của Học viên
+        # Gửi điểm và nhận xét vào bài viết của học viên.
         if post:
             comment = comment_repo.create(post_id=post.id, user_id=None, content=score_comment_text(score, feedback),
                                           is_bot_evaluation=True)
@@ -147,7 +147,7 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
         if post:
             comment_repo.create(
                 post_id=post.id, user_id=None, is_bot_evaluation=True,
-                content=f"🤖 [KẾT QUẢ ĐÁNH GIÁ ĐỘNG TÁC TỰ ĐỘNG - AI BOT]\n⚠️ Chưa chấm được bài nộp: {e}",
+                content=f"KẾT QUẢ ĐÁNH GIÁ ĐỘNG TÁC TỰ ĐỘNG\nChưa chấm được bài nộp: {e}",
             )
         return {"status": "FAILED", "submission_id": submission_id, "error": str(e), "traceback": error_details}
     finally:

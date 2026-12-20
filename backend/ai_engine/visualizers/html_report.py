@@ -57,7 +57,7 @@ def _viewer_block(side: str, data: Dict[str, Any]) -> str:
         "<noscript><div class=note>Trình xem 3D cần JavaScript: mở báo cáo này ở tab riêng của trình duyệt.</div></noscript></div>"
     )
 
-_VIEWER_NOTE = ("<div class=note>🧍 Khung xương 3D HLV – HV xoay được có trong báo cáo đầy đủ: "
+_VIEWER_NOTE = ("<div class=note>Khung xương 3D HLV – HV xoay được có trong báo cáo đầy đủ: "
                 "bấm nút <b>Xem 3D</b> dưới bình luận điểm, hoặc mở report.html trong file kết quả (.zip).</div>")
 
 def _score_class(score: float) -> str:
@@ -94,7 +94,7 @@ def _side_panel(side: str, res: Dict[str, Any], viewer: str = "") -> str:
         f"<td>{''.join(f'<span class=pill>{html.escape(j)}</span>' for j in s['worst_joints'])}</td>"
         "</tr>"
         for i, s in enumerate(segs)
-    ) or '<tr><td colspan="5">Không phát hiện đoạn sai nào vượt ngưỡng. 🎉</td></tr>'
+    ) or '<tr><td colspan="5">Không phát hiện đoạn sai nào vượt ngưỡng.</td></tr>'
     joints = sorted(res.get("joint_mean_errors", {}).items(), key=lambda kv: -kv[1])[:5]
     joint_rows = "".join(f"<tr><td>{html.escape(k)}</td><td>{v}%</td></tr>" for k, v in joints)
     mm = res.get("mean_pa_mpjpe")
