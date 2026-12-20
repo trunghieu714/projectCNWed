@@ -154,8 +154,8 @@ export function AuthForm({ onSuccess, message, heading: Heading = "h1" }: {
   }
 
   return (
-    <>
-      <div role="group" aria-label="Chọn cách truy cập" className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-ui-hover p-1 text-sm font-semibold">
+    <div className="flex flex-1 flex-col">
+      <div role="group" aria-label="Chọn cách truy cập" className="mb-6 grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-ui-hover p-1 text-sm font-semibold">
         {["Đăng nhập", "Đăng ký"].map((label, index) => (
           <button
             key={label}
@@ -170,6 +170,7 @@ export function AuthForm({ onSuccess, message, heading: Heading = "h1" }: {
         ))}
       </div>
 
+      <div className="flex flex-1 flex-col justify-center">
       {pending ? (
         <form onSubmit={submit} className="space-y-4">
           <Heading className="text-2xl font-bold">Xác thực số điện thoại</Heading>
@@ -221,7 +222,7 @@ export function AuthForm({ onSuccess, message, heading: Heading = "h1" }: {
           </fieldset></>
         )}
 
-        <div className={isRegister ? "grid gap-4 sm:grid-cols-2" : "space-y-4"}>
+        <div className={isRegister ? "grid min-h-[24rem] content-start gap-4 sm:min-h-[17.25rem] sm:grid-cols-2" : "space-y-4"}>
           {isRegister && !byPhone && (
             <div className="sm:col-span-2">
               <label htmlFor={`${id}-name`} className={labelClass}>Họ và tên <span className="font-normal text-ui-textMuted">(không bắt buộc)</span></label>
@@ -274,6 +275,7 @@ export function AuthForm({ onSuccess, message, heading: Heading = "h1" }: {
         </button>
       </form>
       </>}
-    </>
+      </div>
+    </div>
   );
 }
