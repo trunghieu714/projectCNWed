@@ -5,8 +5,13 @@
 import axios from "axios";
 import { MESSAGES } from "../lib/validation";
 
-const V1 = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
-export const BACKEND_BASE = V1.replace(/\/api\/v1\/?$/, "");
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const browserHostname = typeof window !== "undefined" ? window.location.hostname : null;
+// Dùng cùng hostname loopback với frontend để tránh lỗi IPv6 và cookie video khác site.
+export const API_BASE_URL = browserHostname === "127.0.0.1" || browserHostname === "localhost"
+  ? configuredApiUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)(?=[:/]|$)/, (_, protocol) => `${protocol}${browserHostname}`)
+  : configuredApiUrl;
+export const BACKEND_BASE = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 export const SPEC_BASE = `${BACKEND_BASE}/api`;
 export const SESSION_EXPIRED_EVENT = "motionai:session-expired";
 

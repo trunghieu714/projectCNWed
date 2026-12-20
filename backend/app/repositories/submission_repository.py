@@ -9,8 +9,12 @@ class SubmissionRepository:
     def get_by_id(self, submission_id: int) -> Optional[Submission]:
         return self.db.query(Submission).filter(Submission.id == submission_id).first()
 
-    def get_by_student(self, student_id: int, skip: int = 0, limit: int = 20) -> List[Submission]:
-        return self.db.query(Submission).filter(Submission.student_id == student_id).order_by(Submission.created_at.desc()).offset(skip).limit(limit).all()
+    def get_by_student(self, student_id: int, skip: int = 0, limit: Optional[int] = 20,
+                       exercise_id: Optional[int] = None) -> List[Submission]:
+        query = self.db.query(Submission).filter(Submission.student_id == student_id)
+        if exercise_id is not None:
+            query = query.filter(Submission.exercise_id == exercise_id)
+        return query.order_by(Submission.created_at.desc(), Submission.id.desc()).offset(skip).limit(limit).all()
 
     def get_by_exercise(self, exercise_id: int, skip: int = 0, limit: int = 50) -> List[Submission]:
         return self.db.query(Submission).filter(Submission.exercise_id == exercise_id).order_by(Submission.created_at.desc()).offset(skip).limit(limit).all()

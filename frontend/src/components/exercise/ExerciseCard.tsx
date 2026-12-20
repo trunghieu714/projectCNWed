@@ -2,7 +2,7 @@
 
 import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Play, UploadCloud, Shield, Sparkles, Flame, Settings, Trash2 } from "lucide-react";
+import { Play, UploadCloud, Shield, Sparkles, Flame, Settings, Trash2, History } from "lucide-react";
 import { isAxiosError } from "axios";
 import { Exercise } from "../../types/exercise";
 import { useAuth } from "../../hooks/useAuth";
@@ -145,6 +145,15 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onOpenUplo
           </button>
         )}
       </div>
+      {!isCoach && (
+        <Link
+          href={`/exercises/${exercise.id}?tab=history`}
+          className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-ui-divider px-3 py-2.5 text-xs font-semibold text-ui-textSecondary transition hover:border-ui-accentBorder hover:bg-ui-hover hover:text-ui-accent"
+        >
+          <History className="w-3.5 h-3.5" aria-hidden="true" />
+          Lịch sử nộp bài
+        </Link>
+      )}
       {canDelete && !hideDelete && (
         <button type="button" onClick={deleteExercise} disabled={deleting}
           className="mt-3 inline-flex items-center gap-2 self-start rounded-lg px-2 py-2 text-sm font-semibold text-ui-red hover:bg-ui-hover disabled:opacity-60">

@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React, { Suspense, useState, useEffect } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { isAxiosError } from "axios";
-import { ArrowLeft, Play, UploadCloud, Shield, CheckCircle2, User, Clock, AlertCircle, Award, Users, ChevronRight, Activity } from "lucide-react";
+import { ArrowLeft, Play, UploadCloud, Shield, CheckCircle2, User, Clock, Users, ChevronRight, History } from "lucide-react";
 import { Exercise } from "../../../types/exercise";
 import { SubmissionResponse } from "../../../types/submission";
 import { exerciseService, submissionService } from "../../../services/apiClient";
@@ -12,17 +12,35 @@ import { VideoUploadModal } from "../../../components/exercise/VideoUploadModal"
 import { useAuth } from "../../../hooks/useAuth";
 import { getVideoUrl } from "../../../utils/media";
 
+const submissionStatusLabels: Record<SubmissionResponse["status"], string> = {
+  PENDING: "Chờ chấm",
+  PROCESSING: "Đang chấm",
+  COMPLETED: "Đã chấm",
+  FAILED: "Chấm thất bại",
+};
+
 export default function ExerciseDetailPage() {
+  return (
+    <Suspense fallback={<div className="max-w-5xl mx-auto px-4 py-16 text-center text-ui-textMuted">Đang tải bài tập...</div>}>
+      <ExerciseDetailContent />
+    </Suspense>
+  );
+}
+
+function ExerciseDetailContent() {
   const params = useParams();
-  const router = useRouter();
+  const searchParams = useSearchParams();
   const exerciseId = Number(params?.id);
-  const { user, isCoach, isAuthenticated, isLoading: isCheckingSession, openAuth, session } = useAuth();
+  const { isCoach, isAuthenticated, isLoading: isCheckingSession, openAuth, session } = useAuth();
+  const showHistory = !isCoach && searchParams.get("tab") === "history";
 
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionResponse[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isUploadOpen, setIsUploadOpen] = useState<boolean>(false);
   const [denied, setDenied] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
 
   useEffect(() => {
     if (!exerciseId || isCheckingSession) return;
@@ -30,6 +48,9 @@ export default function ExerciseDetailPage() {
     setIsLoading(true);
     setDenied(false);
     setExercise(null);
+    setSubmissions([]);
+    setIsLoadingHistory(true);
+    setHistoryError(false);
 
     // 1. Lấy thông tin bài tập
     exerciseService
@@ -50,11 +71,13 @@ export default function ExerciseDetailPage() {
         .catch(() => { if (active) setSubmissions([]); });
     } else if (isAuthenticated) {
       submissionService
-        .getMyHistory()
-        .then((subs) => { if (active) setSubmissions(subs.filter((s) => s.exercise_id === exerciseId)); })
-        .catch(() => { if (active) setSubmissions([]); });
+        .getMyHistory(exerciseId)
+        .then((subs) => { if (active) setSubmissions(subs); })
+        .catch(() => { if (active) setHistoryError(true); })
+        .finally(() => { if (active) setIsLoadingHistory(false); });
     } else {
       setSubmissions([]);
+      setIsLoadingHistory(false);
     }
     return () => { active = false; };
   }, [exerciseId, isCoach, isAuthenticated, isCheckingSession, session?.user_id]);
@@ -110,66 +133,84 @@ export default function ExerciseDetailPage() {
         )}
       </div>
 
-      {/* Video HLV Mẫu */}
-      <div className="rounded-2xl overflow-hidden bg-black border border-ui-divider shadow-2xl relative">
-        <div className="absolute top-4 left-4 z-10 bg-ui-green/95 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 backdrop-blur-md">
-          <Play className="w-3.5 h-3.5 fill-white" />
-          Video Bài Mẫu Của Huấn Luyện Viên
-        </div>
-        <video
-          src={getVideoUrl(exercise.coach_video_url)}
-          controls
-          className="w-full aspect-video object-cover"
-        />
-      </div>
+      {!isCoach && (
+        <nav aria-label="Nội dung bài tập" className="flex flex-wrap gap-2 border-b border-ui-divider pb-3">
+          <Link href={`/exercises/${exerciseId}`} scroll={false} aria-current={!showHistory ? "page" : undefined}
+            className={!showHistory ? "btn-primary" : "btn-secondary"}>
+            <Play className="w-4 h-4" aria-hidden="true" /> Xem mẫu
+          </Link>
+          <Link href={`/exercises/${exerciseId}?tab=history`} scroll={false} aria-current={showHistory ? "page" : undefined}
+            className={showHistory ? "btn-primary" : "btn-secondary"}>
+            <History className="w-4 h-4" aria-hidden="true" /> Lịch sử nộp bài
+          </Link>
+        </nav>
+      )}
 
-      {/* Hướng dẫn chi tiết & Tiêu chí kỹ thuật */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 bg-ui-card rounded-2xl border border-ui-divider p-6 space-y-4">
-          <h3 className="text-lg font-bold text-ui-text">Yêu Cầu & Hướng Dẫn Kỹ Thuật</h3>
-          <p className="text-ui-textSecondary text-sm leading-relaxed whitespace-pre-line">
-            {exercise.description}
-          </p>
-
-          <div className="pt-4 border-t border-ui-divider space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-ui-textMuted">
-              Các điểm trọng tâm AI sẽ đánh giá qua FastDTW:
-            </h4>
-            <ul className="space-y-1.5 text-xs text-ui-textSecondary">
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-ui-green shrink-0" />
-                Độ chuẩn xác góc khuỷu tay so với thân người (sai lệch cho phép ±15°).
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-ui-green shrink-0" />
-                Độ thẳng của cột sống và cân bằng trọng tâm hai vai.
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-ui-green shrink-0" />
-                Nhịp điệu dứt khoát khớp với đường cong thời gian DTW của video mẫu.
-              </li>
-            </ul>
+      {!showHistory && (
+        <section className="space-y-8" aria-label="Video và hướng dẫn bài mẫu">
+          {/* Video HLV Mẫu */}
+          <div className="rounded-2xl overflow-hidden bg-black border border-ui-divider shadow-2xl relative">
+            <div className="absolute top-4 left-4 z-10 bg-ui-green/95 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 backdrop-blur-md">
+              <Play className="w-3.5 h-3.5 fill-white" />
+              Video Bài Mẫu Của Huấn Luyện Viên
+            </div>
+            <video
+              src={getVideoUrl(exercise.coach_video_url)}
+              controls
+              className="w-full aspect-video object-cover"
+            />
           </div>
-        </div>
 
-        <div className="bg-ui-card rounded-2xl border border-ui-divider p-6 space-y-4 text-xs text-ui-textMuted">
-          <h3 className="text-base font-bold text-ui-text">Thông Tin Bài Tập</h3>
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <User className="w-4 h-4 text-ui-accent" />
-              <span>Người tạo: Huấn luyện viên #{exercise.created_by}</span>
+          {/* Hướng dẫn chi tiết & Tiêu chí kỹ thuật */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="md:col-span-2 bg-ui-card rounded-2xl border border-ui-divider p-6 space-y-4">
+              <h3 className="text-lg font-bold text-ui-text">Yêu Cầu & Hướng Dẫn Kỹ Thuật</h3>
+              <p className="text-ui-textSecondary text-sm leading-relaxed whitespace-pre-line">
+                {exercise.description}
+              </p>
+
+              <div className="pt-4 border-t border-ui-divider space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-ui-textMuted">
+                  Các điểm trọng tâm AI sẽ đánh giá qua FastDTW:
+                </h4>
+                <ul className="space-y-1.5 text-xs text-ui-textSecondary">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-ui-green shrink-0" />
+                    Độ chuẩn xác góc khuỷu tay so với thân người (sai lệch cho phép ±15°).
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-ui-green shrink-0" />
+                    Độ thẳng của cột sống và cân bằng trọng tâm hai vai.
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-ui-green shrink-0" />
+                    Nhịp điệu dứt khoát khớp với đường cong thời gian DTW của video mẫu.
+                  </li>
+                </ul>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-ui-green" />
-              <span>Cập nhật: {new Date(exercise.created_at).toLocaleDateString("vi-VN")}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-purple-800" />
-              <span>Chuẩn dữ liệu: GVHMR 3D Pose</span>
+
+            <div className="bg-ui-card rounded-2xl border border-ui-divider p-6 space-y-4 text-xs text-ui-textMuted">
+              <h3 className="text-base font-bold text-ui-text">Thông Tin Bài Tập</h3>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <User className="w-4 h-4 text-ui-accent" />
+                  <span>Người tạo: Huấn luyện viên #{exercise.created_by}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-ui-green" />
+                  <span>Cập nhật: {new Date(exercise.created_at).toLocaleDateString("vi-VN")}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-purple-800" />
+                  <span>Chuẩn dữ liệu: GVHMR 3D Pose</span>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+
+        </section>
+      )}
 
       {/* ================= PHẦN DÀNH CHO HUẤN LUYỆN VIÊN: DANH SÁCH BÀI NỘP CỦA HỌC VIÊN ================= */}
       {isCoach && (
@@ -247,16 +288,20 @@ export default function ExerciseDetailPage() {
       )}
 
       {/* ================= PHẦN DÀNH CHO HỌC VIÊN: LỊCH SỬ NỘP BÀI CỦA BẠN ================= */}
-      {!isCoach && (
+      {showHistory && (
         <div className="space-y-4 pt-6 border-t border-ui-divider">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-bold text-ui-text flex items-center gap-2">
-              <Activity className="w-4 h-4 text-ui-green" />
-              Lịch Sử Nộp Bài Của Bạn ({submissions.length})
+              <History className="w-4 h-4 text-ui-green" />
+              Lịch sử nộp bài của bạn{!isLoadingHistory && !historyError && ` (${submissions.length})`}
             </h3>
           </div>
 
-          {submissions.length === 0 ? (
+          {isLoadingHistory ? (
+            <p role="status" className="card p-6 text-center text-sm text-ui-textMuted">Đang tải lịch sử nộp bài...</p>
+          ) : historyError ? (
+            <p role="alert" className="card p-6 text-center text-sm text-ui-red">Không tải được lịch sử nộp bài. Vui lòng tải lại trang.</p>
+          ) : submissions.length === 0 ? (
             <div className="bg-ui-card rounded-2xl border border-ui-divider p-6 text-center text-ui-textMuted">
               <p className="text-xs text-ui-textMuted">Bạn chưa nộp bài lần nào cho bài tập này. Hãy nhấn nút &quot;Nộp Bài Tập Để Chấm Điểm&quot; ở trên!</p>
             </div>
@@ -265,7 +310,7 @@ export default function ExerciseDetailPage() {
               {submissions.map((sub, idx) => (
                 <div
                   key={sub.id}
-                  className="flex items-center justify-between p-4 rounded-2xl bg-ui-card border border-ui-divider"
+                  className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 rounded-2xl bg-ui-card border border-ui-divider"
                 >
                   <div>
                     <span className="text-xs font-bold text-ui-text">Lần nộp #{submissions.length - idx}</span>
@@ -275,7 +320,10 @@ export default function ExerciseDetailPage() {
                     <p className="text-xs text-ui-textMuted mt-1">{sub.feedback_text}</p>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${sub.status === "FAILED" ? "bg-rose-50 text-ui-red" : "bg-ui-hover text-ui-textSecondary"}`}>
+                      {submissionStatusLabels[sub.status]}
+                    </span>
                     {sub.score !== undefined && sub.score !== null && (
                       <span className="font-bold text-sm text-ui-green bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
                         {sub.score} điểm

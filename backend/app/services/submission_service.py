@@ -72,7 +72,9 @@ class SubmissionService:
     def get_submission_detail(self, submission_id: int):
         return self.sub_repo.get_by_id(submission_id)
 
-    def get_student_submissions(self, student_id: int):
+    def get_student_submissions(self, student_id: int, exercise_id: Optional[int] = None):
+        if exercise_id is not None:
+            return self.sub_repo.get_by_student(student_id, exercise_id=exercise_id, limit=None)
         return self.sub_repo.get_by_student(student_id)
 
     def get_exercise_submissions(self, exercise_id: int):

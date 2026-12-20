@@ -124,6 +124,36 @@ def test_guests_cannot_read_app_content():
             assert guest.post(f"/{prefix}/{name}", data={"id": 1, "user_id": 1, "keyword": "abc"}).status_code == 401
 
 
+def test_my_history_filters_exercise_before_applying_limit():
+    with SessionLocal() as db:
+        repo = UserRepository(db)
+        teacher = repo.create(username="history_filter_teacher", role=UserRole.COACH, password="Abc123")
+        student = repo.create(username="history_filter_student", password="Abc123")
+        other = repo.create(username="history_filter_other", password="Abc123")
+        first = Exercise(title="Bài tập 1", category="general", coach_video_url="/storage/coach.mp4", created_by=teacher.id)
+        second = Exercise(title="Bài tập 2", category="general", coach_video_url="/storage/coach.mp4", created_by=teacher.id)
+        db.add_all([first, second])
+        db.flush()
+        old = [Submission(exercise_id=first.id, student_id=student.id, student_video_url="/storage/old.mp4") for _ in range(21)]
+        db.add_all(old)
+        db.flush()
+        old_ids = {submission.id for submission in old}
+        db.add_all(Submission(exercise_id=second.id, student_id=student.id, student_video_url="/storage/new.mp4") for _ in range(20))
+        db.add(Submission(exercise_id=first.id, student_id=other.id, student_video_url="/storage/other.mp4"))
+        db.commit()
+        exercise_id = first.id
+        headers = {"Authorization": f"Bearer {create_access_token(student.id, student.role.value)}"}
+
+    url = "/api/v1/submissions/my-history"
+    recent = client.get(url, headers=headers)
+    assert recent.status_code == 200
+    assert len(recent.json()) == 20 and all(item["exercise_id"] != exercise_id for item in recent.json())
+
+    history = client.get(url, params={"exercise_id": exercise_id}, headers=headers)
+    assert history.status_code == 200
+    assert {item["id"] for item in history.json()} == old_ids
+
+
 def test_feed_post_accepts_images_and_video_without_caption():
     with SessionLocal() as db:
         user = UserRepository(db).create(username="media_post_coach", role=UserRole.COACH, password="Abc123")

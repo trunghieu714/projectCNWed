@@ -1,12 +1,10 @@
 import axios from "axios";
-import { clearSession, getToken, SESSION_EXPIRED_EVENT } from "./api";
+import { API_BASE_URL, clearSession, getToken, SESSION_EXPIRED_EVENT } from "./api";
 import { SubmissionResponse } from "../types/submission";
 import { Exercise } from "../types/exercise";
 import { User, TokenResponse, LoginCredentials, RegisterCredentials } from "../types/auth";
 import { Post, CreatePostInput, CommentItem } from "../types/post";
 import { Course, CourseMember } from "../types/course";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -50,6 +48,7 @@ export const authService = {
 
     const response = await apiClient.post<TokenResponse>("/auth/login", formData, {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      timeout: 15000,
     });
     
     if (typeof window !== "undefined") {
@@ -60,7 +59,7 @@ export const authService = {
   },
 
   async register(data: RegisterCredentials): Promise<TokenResponse> {
-    const response = await apiClient.post<TokenResponse>("/auth/register", data);
+    const response = await apiClient.post<TokenResponse>("/auth/register", data, { timeout: 15000 });
     if (typeof window !== "undefined") {
       localStorage.setItem("access_token", response.data.access_token);
       localStorage.setItem("user_data", JSON.stringify(response.data));
@@ -69,7 +68,7 @@ export const authService = {
   },
 
   async getMe(): Promise<User> {
-    const response = await apiClient.get<User>("/auth/me", { withCredentials: true });
+    const response = await apiClient.get<User>("/auth/me", { withCredentials: true, timeout: 15000 });
     return response.data;
   },
 
@@ -165,8 +164,10 @@ export const submissionService = {
     return response.data;
   },
 
-  async getMyHistory(): Promise<SubmissionResponse[]> {
-    const response = await apiClient.get<SubmissionResponse[]>("/submissions/my-history");
+  async getMyHistory(exerciseId?: number): Promise<SubmissionResponse[]> {
+    const response = await apiClient.get<SubmissionResponse[]>("/submissions/my-history", {
+      params: { exercise_id: exerciseId },
+    });
     return response.data;
   },
 

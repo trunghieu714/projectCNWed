@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import List, Literal
+from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, File, UploadFile, Form, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -90,11 +90,12 @@ async def submit_video(
 
 @router.get("/my-history", response_model=List[SubmissionResponse])
 def get_my_submissions(
+    exercise_id: Optional[int] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     service = SubmissionService(db)
-    return service.get_student_submissions(current_user.id)
+    return service.get_student_submissions(current_user.id, exercise_id)
 
 @router.get("/{submission_id}", response_model=SubmissionResponse)
 def get_submission(

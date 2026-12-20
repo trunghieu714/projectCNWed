@@ -87,6 +87,10 @@ export default function SubmissionResultPage() {
     );
   }
 
+  const isOwnSubmission = tokenData?.user_id === submission.student_id;
+  const exerciseUrl = `/exercises/${submission.exercise_id}`;
+  const historyUrl = `${exerciseUrl}?tab=history`;
+
   // Nếu bài nộp đang được Celery Worker xử lý
   if (submission.status === "PENDING" || submission.status === "PROCESSING") {
     return (
@@ -107,6 +111,9 @@ export default function SubmissionResultPage() {
           <RefreshCw className="w-3.5 h-3.5" />
           Kiểm tra ngay
         </button>
+        {isOwnSubmission && (
+          <div><Link href={historyUrl} className="text-sm font-semibold text-ui-accent">Quay lại lịch sử nộp bài</Link></div>
+        )}
       </div>
     );
   }
@@ -133,11 +140,14 @@ export default function SubmissionResultPage() {
           Lỗi: {submission.error_message || "Video không phát hiện được dáng người hoặc định dạng lỗi."}
         </p>
         <Link
-          href={`/exercises/${submission.exercise_id}`}
+          href={exerciseUrl}
           className="inline-block bg-ui-accent hover:bg-ui-accentHover text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition"
         >
           Thử nộp lại video khác
         </Link>
+        {isOwnSubmission && (
+          <div><Link href={historyUrl} className="text-sm font-semibold text-ui-accent">Quay lại lịch sử nộp bài</Link></div>
+        )}
         {posePreview}
       </div>
     );
@@ -148,11 +158,11 @@ export default function SubmissionResultPage() {
       {/* Top Nav & Share CTA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-ui-divider">
         <Link
-          href={`/exercises/${submission.exercise_id}`}
+          href={isOwnSubmission ? historyUrl : exerciseUrl}
           className="inline-flex items-center gap-2 text-xs font-semibold text-ui-textMuted hover:text-ui-text transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          Quay lại bài tập
+          {isOwnSubmission ? "Quay lại lịch sử nộp bài" : "Quay lại bài tập"}
         </Link>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -167,7 +177,7 @@ export default function SubmissionResultPage() {
               Xem khung xương 3D & chi tiết lỗi
             </a>
           )}
-          {tokenData?.user_id === submission.student_id && <button
+          {isOwnSubmission && <button
             onClick={() => setIsShareModalOpen(true)}
             className="btn-primary"
           >

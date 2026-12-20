@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
-import { PASSWORD_FORMAT, phoneError, passwordError, usernameError } from "../../lib/validation";
+import { MESSAGES, PASSWORD_FORMAT, phoneError, passwordError, usernameError } from "../../lib/validation";
 
 import { ApiError, call } from "../../services/api";
 
@@ -145,6 +145,8 @@ export function AuthForm({ onSuccess, message, heading: Heading = "h1" }: {
       if (isRegister && Array.isArray(detail) && detail.some((issue) => issue?.loc?.includes("email"))) {
         setErrors({ email: "Nhập email hợp lệ, ví dụ ban@example.com." });
         (form.elements.namedItem("email") as HTMLInputElement).focus();
+      } else if (isAxiosError(error) && !error.response) {
+        setErrorMessage(MESSAGES.server);
       } else {
         setErrorMessage(typeof text === "string" ? text : "Chưa thể xác thực tài khoản. Vui lòng thử lại.");
       }
