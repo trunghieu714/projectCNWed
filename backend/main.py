@@ -68,6 +68,9 @@ def stream_storage_file(
     cache_headers = {"Accept-Ranges": "bytes", "Cache-Control": "private, no-store"}
     import mimetypes
     content_type = mimetypes.guess_type(full_path)[0] or "application/octet-stream"
+    cache_headers["X-Content-Type-Options"] = "nosniff"
+    if content_type in ("text/html", "application/xhtml+xml", "image/svg+xml"):
+        cache_headers["Content-Security-Policy"] = "sandbox allow-scripts"
     if full_path.endswith((".mp4", ".mov", ".m4v")):
         content_type = "video/mp4"
     file_size = os.path.getsize(full_path)

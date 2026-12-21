@@ -1,0 +1,91 @@
+name: motionai-demo
+
+x-backend: &backend
+  image: motionai-demo-backend
+  environment:
+    DATABASE_URL: postgresql://motionai:${DEMO_DB_PASSWORD:?Set DEMO_DB_PASSWORD}@postgres:5432/motionai
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CELERY_RESULT_BACKEND: redis://redis:6379/0
+    JWT_SECRET_KEY: ${DEMO_JWT_SECRET:?Set DEMO_JWT_SECRET}
+    CORS_ORIGINS: ${DEMO_WEB_ORIGIN:?Set DEMO_WEB_ORIGIN}
+    AI_FAST_DEMO: "false"
+    AI_ESTIMATOR_TYPE: remote
+    AI_REMOTE_URL: ${AI_REMOTE_URL:?Set AI_REMOTE_URL}
+    AI_REMOTE_API_KEY: ${AI_REMOTE_API_KEY:?Set AI_REMOTE_API_KEY}
+    AI_REMOTE_MAX_EDGE: ${AI_REMOTE_MAX_EDGE:-0}
+  volumes:
+    - demo_media:/app/storage
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: motionai
+      POSTGRES_DB: motionai
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Set DEMO_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, motionai, -d, motionai]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    <<: *backend
+    build: ./backend
+    command: [uvicorn, main:app, --host, 0.0.0.0, --port, "8000", --proxy-headers, --forwarded-allow-ips, "*"]
+    ports:
+      - "127.0.0.1:8100:8000"
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:8000/]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  celery_worker:
+    <<: *backend
+    command: [celery, -A, app.workers.celery_app.celery_app, worker, --loglevel=info, --concurrency=1]
+
+  cloudflared:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      TUNNEL_TOKEN: ${DEMO_TUNNEL_TOKEN:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  quick_tunnel:
+    profiles: [quick]
+    image: cloudflare/cloudflared:latest
+    command: [tunnel, --no-autoupdate, --url, "http://backend:8000"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  demo_media:

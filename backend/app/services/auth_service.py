@@ -56,6 +56,8 @@ class AuthService:
     # API v1 (giữ tương thích)
     # ------------------------------------------------------------------------------------------
     def register(self, user_in: UserCreate) -> Token:
+        if user_in.role not in (UserRole.STUDENT, UserRole.COACH):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Chỉ có thể đăng ký tài khoản học viên hoặc huấn luyện viên.")
         error = password_error(user_in.password, user_in.phonenumber)
         if error:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
