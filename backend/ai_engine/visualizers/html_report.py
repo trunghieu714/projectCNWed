@@ -97,6 +97,16 @@ def _side_panel(side: str, res: Dict[str, Any], viewer: str = "") -> str:
     ) or '<tr><td colspan="5">Không phát hiện đoạn sai nào vượt ngưỡng.</td></tr>'
     joints = sorted(res.get("joint_mean_errors", {}).items(), key=lambda kv: -kv[1])[:5]
     joint_rows = "".join(f"<tr><td>{html.escape(k)}</td><td>{v}%</td></tr>" for k, v in joints)
+    deductions = res.get("deductions", [])
+    deduct_rows = "".join(
+        "<tr>"
+        f"<td><b>{html.escape(str(d.get('title', '')))}</b>"
+        f"<div class=muted>{html.escape(str(d.get('reason', '')))}</div></td>"
+        f"<td style='white-space:nowrap;color:#c62828;font-weight:700'>-{d.get('deduction', 0)}</td>"
+        f"<td style='white-space:nowrap'><b>{d.get('score_after', 0)}</b>/100</td>"
+        "</tr>"
+        for d in deductions
+    ) or '<tr><td colspan="3">Không bị trừ điểm (đạt 100/100).</td></tr>'
     mm = res.get("mean_pa_mpjpe")
     mm_html = f"<div><div class=muted>PA-MPJPE trung bình</div><b>{mm} {res.get('unit','')}</b></div>" if mm is not None else ""
     return (
@@ -107,6 +117,8 @@ def _side_panel(side: str, res: Dict[str, Any], viewer: str = "") -> str:
         f"<div><div class=muted>Nguồn pose học viên</div><b>{html.escape(str(res.get('pose_source', '')))}</b></div></div>"
         f"{viewer}"
         f"<h3>Sai số theo thời gian</h3>{_chart(res.get('per_frame_error', []), res.get('tolerance', 0.12))}"
+        "<h3>Phân tích nguyên nhân & Trừ điểm từng bước (bắt đầu từ 100.0 điểm)</h3>"
+        f"<table><tr><th>Vị trí & Nguyên nhân sai lệch</th><th>Trừ điểm</th><th>Điểm còn lại</th></tr>{deduct_rows}</table>"
         "<h3>Danh sách lỗi</h3><table><tr><th>#</th><th>Thời điểm (video HV)</th><th>Frame HLV</th>"
         f"<th>Lệch tối đa</th><th>Khớp sai nhiều nhất</th></tr>{rows}</table>"
         f"<h3>Khớp lệch trung bình lớn nhất</h3><table><tr><th>Khớp</th><th>Sai số tương đối</th></tr>{joint_rows}</table>"

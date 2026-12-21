@@ -182,6 +182,10 @@ class PAMPJPEDTWScorer(BaseScorer):
 
         fps = float(student_data.get("fps") or 30.0)
         segments = self._segments(frame_errors, fps)
+        final_score_rounded = round(final_score, 1)
+        deductions = self._build_deductions(
+            per_frame, frame_errors, segments, fps, final_score_rounded, self.tolerance
+        )
         error_ratio = len(frame_errors) / max(len(path), 1) * 100
         mean_mm = round(float(np.mean([joint_err[pair_lookup[p]].mean() for p in path])) * unit_factor, 1) if unit_factor else None
 
@@ -200,10 +204,10 @@ class PAMPJPEDTWScorer(BaseScorer):
         else:
             detail = f"Không có thời điểm nào lệch quá ngưỡng {int(self.tolerance * 100)}%."
             top_joints = []
-        summary = f"Đánh giá hoàn thành: {round(final_score, 1)}/100 điểm{mm_text}. {detail} {quality}"
+        summary = f"Đánh giá hoàn thành: {final_score_rounded}/100 điểm{mm_text}. {detail} {quality}"
 
         return {
-            "final_score": round(final_score, 1),
+            "final_score": final_score_rounded,
             "metric": "PA-MPJPE",
             "mean_error": round(mean_rel, 4),
             "mean_pa_mpjpe": mean_mm,
@@ -211,12 +215,127 @@ class PAMPJPEDTWScorer(BaseScorer):
             "warping_path": [(int(ref_idx[c]), int(stu_idx[s])) for c, s in path],
             "frame_errors": frame_errors,
             "segments": segments,
+            "deductions": deductions,
             "per_frame_error": per_frame,
             "joint_mean_errors": joint_mean_errors,
             "top_joints": top_joints,
             "tolerance": self.tolerance,
             "feedback_summary": summary,
         }
+
+    @staticmethod
+    def _explain_segment(seg: Dict[str, Any], tolerance: float) -> str:
+        """Giải thích rõ sai ở đâu và vì sao sai dựa trên khớp lệch, biên độ và nhịp độ DTW."""
+        joints_str = ", ".join(seg.get("worst_joints") or ["toàn thân"])
+        tol_pct = int(round(tolerance * 100))
+        mean_pct = seg.get("mean_error_percent", 0)
+        max_pct = seg.get("max_error_percent", 0)
+
+        c_span = max(1, seg["coach_end"] - seg["coach_start"] + 1)
+        s_span = max(1, seg["student_end"] - seg["student_start"] + 1)
+        ratio = s_span / c_span
+        if ratio < 0.78:
+            tempo_note = "Thực hiện quá nhanh so với nhịp mẫu của HLV nên chưa kịp mở hết biên độ động tác."
+        elif ratio > 1.28:
+            tempo_note = "Thực hiện chậm/ngập ngừng hơn nhịp của HLV nên bị trễ pha chuyển động."
+        else:
+            tempo_note = "Nhịp độ tương đối khớp nhưng tư thế và góc đặt khớp chưa đúng chuẩn."
+
+        return (
+            f"Sai lệch tập trung ở nhóm khớp {joints_str} "
+            f"(lệch trung bình {mean_pct}%, đỉnh điểm {max_pct}% — vượt ngưỡng {tol_pct}%). "
+            f"{tempo_note}"
+        )
+
+    @classmethod
+    def _build_deductions(
+        cls,
+        per_frame: List[Dict[str, Any]],
+        frame_errors: List[Dict[str, Any]],
+        segments: List[Dict[str, Any]],
+        fps: float,
+        final_score: float,
+        tolerance: float,
+    ) -> List[Dict[str, Any]]:
+        """Tính bảng trừ điểm từng bước từ 100.0 điểm về final_score."""
+        total_deducted = round(max(0.0, 100.0 - final_score), 1)
+        if total_deducted <= 0.0 or not per_frame:
+            return []
+
+        err_set = {(e["coach_frame"], e["student_frame"]) for e in frame_errors}
+        seg_weights: List[float] = []
+        for seg in segments:
+            w = sum(
+                p["error"] for p in per_frame
+                if seg["student_start"] <= p["student_frame"] <= seg["student_end"]
+                and (p["coach_frame"], p["student_frame"]) in err_set
+            )
+            seg_weights.append(max(w, 1e-6))
+
+        base_weight = sum(
+            p["error"] for p in per_frame
+            if (p["coach_frame"], p["student_frame"]) not in err_set
+        )
+        total_weight = sum(seg_weights) + base_weight
+        if total_weight <= 0:
+            return []
+
+        items: List[Dict[str, Any]] = []
+        running = 100.0
+        assigned = 0.0
+        has_base = base_weight > 0 and round(total_deducted * base_weight / total_weight, 1) >= 0.1
+
+        for idx, (seg, w) in enumerate(zip(segments, seg_weights), start=1):
+            if not has_base and idx == len(segments):
+                deduct = round(max(0.0, total_deducted - assigned), 1)
+            else:
+                deduct = round(total_deducted * w / total_weight, 1)
+            if deduct <= 0.0:
+                continue
+            assigned = round(assigned + deduct, 1)
+            score_after = round(max(0.0, running - deduct), 1)
+            items.append({
+                "step": len(items) + 1,
+                "type": "segment",
+                "title": f"Đoạn {idx}: {seg['time_start']:.1f}s – {seg['time_end']:.1f}s",
+                "time_start": seg["time_start"],
+                "time_end": seg["time_end"],
+                "coach_frames": f"{seg['coach_start']} – {seg['coach_end']}",
+                "student_frames": f"{seg['student_start']} – {seg['student_end']}",
+                "worst_joints": seg["worst_joints"],
+                "mean_error_percent": seg["mean_error_percent"],
+                "max_error_percent": seg["max_error_percent"],
+                "reason": cls._explain_segment(seg, tolerance),
+                "deduction": deduct,
+                "score_before": round(running, 1),
+                "score_after": score_after,
+            })
+            running = score_after
+
+        remaining = round(max(0.0, total_deducted - assigned), 1)
+        if remaining >= 0.1:
+            score_after = round(max(0.0, running - remaining), 1)
+            items.append({
+                "step": len(items) + 1,
+                "type": "baseline",
+                "title": "Sai lệch nhỏ ở các khung hình còn lại" if segments else "Sai lệch nhẹ toàn bài",
+                "time_start": 0.0,
+                "time_end": round(per_frame[-1]["student_frame"] / max(fps, 1.0), 2),
+                "coach_frames": "-",
+                "student_frames": "-",
+                "worst_joints": [],
+                "mean_error_percent": round(float(np.mean([p["error"] for p in per_frame])) * 100, 1),
+                "max_error_percent": round(float(max(p["error"] for p in per_frame)) * 100, 1),
+                "reason": (
+                    f"Dao động tư thế nhẹ dưới ngưỡng {int(round(tolerance * 100))}% "
+                    "tích lũy trên các khung hình còn lại của video."
+                ),
+                "deduction": remaining,
+                "score_before": round(running, 1),
+                "score_after": score_after,
+            })
+
+        return items
 
     @staticmethod
     def _segments(frame_errors: List[Dict[str, Any]], fps: float) -> List[Dict[str, Any]]:

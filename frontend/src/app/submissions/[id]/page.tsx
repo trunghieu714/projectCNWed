@@ -3,8 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Share2, Loader2, AlertCircle, RefreshCw, CheckCircle2, Axis3d } from "lucide-react";
-import { SubmissionResponse } from "../../../types/submission";
+import { ArrowLeft, Share2, Loader2, AlertCircle, RefreshCw, CheckCircle2, Axis3d, TrendingDown } from "lucide-react";
+import { DeductionStep, SubmissionResponse } from "../../../types/submission";
 import { submissionService } from "../../../services/apiClient";
 import { mediaUrl } from "../../../services/api";
 import { Skeleton3DViewer } from "../../../components/player/Skeleton3DViewer";
@@ -213,6 +213,77 @@ export default function SubmissionResultPage() {
           <Skeleton3DViewer url={submission.report_html_url.replace(/report\.html$/, "skeleton3d.json")} time={videoTime} />
         </section>
       )}
+
+      {/* Phân tích nguyên nhân lỗi & Bảng trừ điểm từng bước từ 100 điểm */}
+      {(() => {
+        let deductions: DeductionStep[] = [];
+        try {
+          const parsed = submission.result_json ? JSON.parse(submission.result_json) : null;
+          const sides = parsed?.sides ? Object.values(parsed.sides) as any[] : [];
+          deductions = sides.find((s) => Array.isArray(s?.deductions) && s.deductions.length > 0)?.deductions || [];
+        } catch {
+          deductions = [];
+        }
+        if (deductions.length === 0) return null;
+        return (
+          <section className="card max-w-5xl mx-auto p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-ui-divider">
+              <div className="flex items-center gap-2">
+                <TrendingDown className="w-5 h-5 text-ui-red" />
+                <h3 className="text-lg font-bold text-ui-text">
+                  Phân tích nguyên nhân lỗi &amp; Trừ điểm từng bước
+                </h3>
+              </div>
+              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-ui-subtle border border-ui-divider text-ui-textSecondary">
+                Khởi điểm: <strong className="text-ui-text">100.0</strong> → Kết quả: <strong className="text-ui-accent">{submission.score ?? 0}/100</strong>
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {deductions.map((item) => (
+                <div
+                  key={item.step}
+                  className="p-4 rounded-xl bg-ui-subtle border border-ui-divider space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-ui-hover text-ui-text">
+                        Bước {item.step}
+                      </span>
+                      <span className="font-bold text-sm text-ui-text">{item.title}</span>
+                      {item.worst_joints?.map((j) => (
+                        <span
+                          key={j}
+                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-ui-red border border-rose-200"
+                        >
+                          {j}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-bold">
+                      <span className="text-ui-red bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg">
+                        -{item.deduction} điểm
+                      </span>
+                      <span className="text-ui-textSecondary">
+                        ({item.score_before} → <strong className="text-ui-text">{item.score_after}</strong>/100)
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs sm:text-sm text-ui-textSecondary leading-relaxed">
+                    {item.reason}
+                  </p>
+                  <div className="w-full h-1.5 bg-ui-hover rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-ui-accent transition-all"
+                      style={{ width: `${Math.max(0, Math.min(100, item.score_after))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       <CreatePostModal
         isOpen={isShareModalOpen}

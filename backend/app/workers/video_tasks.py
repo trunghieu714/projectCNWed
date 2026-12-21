@@ -113,7 +113,7 @@ def process_submission_core(submission_id: int, task_id: Optional[str] = None):
                        for e in result.get("errors", [])][:500],
             "sides": {
                 side: {k: v for k, v in r.items() if k in (
-                    "final_score", "mean_error", "mean_pa_mpjpe", "unit", "segments", "top_joints",
+                    "final_score", "mean_error", "mean_pa_mpjpe", "unit", "segments", "deductions", "top_joints",
                     "joint_mean_errors", "per_frame_error", "coach_pose_source", "pose_source", "feedback_summary")}
                 for side, r in result.get("sides", {}).items()
             },
