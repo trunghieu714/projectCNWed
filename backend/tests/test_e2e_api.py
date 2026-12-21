@@ -28,6 +28,15 @@ def test_register_rejects_invalid_password_format(password):
     assert response.status_code == 400
     assert response.json()["detail"] == PASSWORD_INVALID_MSG
 
+def test_public_registration_rejects_admin_role():
+    response = client.post("/api/v1/auth/register", json={
+        "username": "public_role_test",
+        "password": "Abc123",
+        "role": UserRole.ADMIN.value,
+    })
+    assert response.status_code == 403
+
+
 def test_register_accepts_valid_password_format():
     response = client.post("/api/v1/auth/register", json={
         "username": "valid_password_format_test",
@@ -269,6 +278,19 @@ def test_submission_visibility_and_score_notification(share):
         assert client.get(url, headers=headers["peer"]).status_code == (200 if share else 403)
         assert client.get(url, headers=headers["outsider"]).status_code == 403
     assert client.get(submitted["report_html_url"], headers=headers["peer"]).status_code == 403
+    with TestClient(app, base_url="https://testserver") as media_client:
+        media_path = submitted["student_video_url"]
+        assert media_client.get(media_path).status_code == 401
+        session = media_client.get("/api/v1/auth/me", headers=headers["owner"])
+        assert session.status_code == 200
+        assert session.headers["cache-control"] == "private, no-store"
+        assert "Secure" in session.headers["set-cookie"]
+        assert media_client.get(media_path, headers={"Range": "bytes=0-31"}).status_code == 206
+        report = media_client.get(submitted["report_html_url"])
+        assert report.status_code == 200
+        assert report.headers["content-security-policy"] == "sandbox allow-scripts"
+        assert media_client.delete("/api/v1/auth/media-session").status_code == 204
+        assert media_client.get(media_path).status_code == 401
     assert client.get(course_url, headers=headers["outsider"]).status_code != 200
     feed_posts = client.get(course_url, headers=headers["peer"]).json()
     assert any(p["submission_id"] == submission_id for p in feed_posts) == share

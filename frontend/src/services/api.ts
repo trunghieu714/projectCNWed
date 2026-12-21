@@ -13,6 +13,7 @@ export const API_BASE_URL = browserHostname === "127.0.0.1" || browserHostname =
   : configuredApiUrl;
 export const BACKEND_BASE = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 export const SPEC_BASE = `${BACKEND_BASE}/api`;
+export const USE_MEDIA_PROXY = process.env.NEXT_PUBLIC_MEDIA_PROXY === "true";
 export const SESSION_EXPIRED_EVENT = "motionai:session-expired";
 
 export class ApiError extends Error {
@@ -88,6 +89,11 @@ export function errorMessage(err: unknown): string {
 
 export function mediaUrl(path?: string | null): string {
   if (!path) return "";
-  if (/^(https?:|blob:|data:)/.test(path)) return path;
-  return `${BACKEND_BASE}/${path.replace(/^\//, "")}`;
+  const normalized = path.replaceAll("\\", "/");
+  if (USE_MEDIA_PROXY && normalized.startsWith(BACKEND_BASE + "/storage/")) {
+    return normalized.slice(BACKEND_BASE.length);
+  }
+  if (/^(https?:|blob:|data:)/.test(normalized)) return normalized;
+  const relative = "/" + normalized.replace(/^\/+/, "");
+  return USE_MEDIA_PROXY && relative.startsWith("/storage/") ? relative : BACKEND_BASE + relative;
 }

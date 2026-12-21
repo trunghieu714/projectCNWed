@@ -28,6 +28,7 @@ yarn-error.log*
 app.db
 backend/app.db
 .env
+.env.demo
 backend/.env
 frontend/.env.local
 frontend/.env.*.local

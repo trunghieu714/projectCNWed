@@ -34,12 +34,14 @@ def get_current_user_profile(
     request: Request, response: Response, current_user: User = Depends(get_current_user),
     token: str = Depends(oauth2_scheme),
 ):
+    response.headers["Cache-Control"] = "private, no-store"
     response.set_cookie("motionai_media", token, httponly=True, samesite="lax",
                         secure=request.url.scheme == "https", path="/storage")
     return current_user
 
 @router.delete("/media-session", status_code=status.HTTP_204_NO_CONTENT)
 def clear_media_session(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
     response.delete_cookie("motionai_media", path="/storage")
 
 # 2. Cập nhật thông tin người dùng (API set_user_info chuẩn Slide 3 & PUT /me)

@@ -11,6 +11,7 @@ MotionAI Coach là mạng xã hội luyện tập kết hợp chấm điểm đ�
 
 - [Chạy nhanh bằng Docker](#chay-docker)
 - [Thử luồng nộp bài và chấm điểm](#demo)
+- [Triển khai demo trên Netlify và giữ chấm 3D](docs/DEPLOY_NETLIFY.md)
 - [Chạy trực tiếp để phát triển](#chay-truc-tiep)
 - [Chọn chế độ AI và kết nối Colab](#cau-hinh-ai)
 - [Kiến trúc, API và kiểm thử](#kien-truc)

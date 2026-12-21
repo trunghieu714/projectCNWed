@@ -1,5 +1,5 @@
 import axios from "axios";
-import { API_BASE_URL, clearSession, getToken, SESSION_EXPIRED_EVENT } from "./api";
+import { API_BASE_URL, clearSession, getToken, SESSION_EXPIRED_EVENT, USE_MEDIA_PROXY } from "./api";
 import { SubmissionResponse } from "../types/submission";
 import { Exercise } from "../types/exercise";
 import { User, TokenResponse, LoginCredentials, RegisterCredentials } from "../types/auth";
@@ -9,6 +9,11 @@ import { Course, CourseMember } from "../types/course";
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
 });
+const mediaSessionOptions = {
+  baseURL: USE_MEDIA_PROXY ? "/api/v1" : API_BASE_URL,
+  withCredentials: true,
+  timeout: 15000,
+};
 
 // Tự động gắn Bearer Token vào Header nếu đã đăng nhập
 apiClient.interceptors.request.use((config) => {
@@ -68,14 +73,14 @@ export const authService = {
   },
 
   async getMe(): Promise<User> {
-    const response = await apiClient.get<User>("/auth/me", { withCredentials: true, timeout: 15000 });
+    const response = await apiClient.get<User>("/auth/me", mediaSessionOptions);
     return response.data;
   },
 
   logout(): void {
     if (typeof window !== "undefined") {
       clearSession();
-      apiClient.delete("/auth/media-session", { withCredentials: true }).catch(() => {});
+      apiClient.delete("/auth/media-session", mediaSessionOptions).catch(() => {});
     }
   },
 };
