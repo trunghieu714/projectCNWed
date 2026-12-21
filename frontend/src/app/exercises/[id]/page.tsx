@@ -149,15 +149,18 @@ function ExerciseDetailContent() {
       {!showHistory && (
         <section className="space-y-8" aria-label="Video và hướng dẫn bài mẫu">
           {/* Video HLV Mẫu */}
-          <div className="rounded-2xl overflow-hidden bg-black border border-ui-divider shadow-2xl relative">
-            <div className="absolute top-4 left-4 z-10 bg-ui-green/95 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 backdrop-blur-md">
-              <Play className="w-3.5 h-3.5 fill-white" />
-              Video Bài Mẫu Của Huấn Luyện Viên
+          <div className="rounded-2xl overflow-hidden bg-black border border-ui-divider shadow-2xl">
+            <div className="flex items-center gap-2 bg-ui-subtle px-4 py-2.5 border-b border-ui-divider">
+              <span className="bg-ui-green/95 text-white text-xs font-bold px-3 py-1 rounded-lg flex items-center gap-1.5">
+                <Play className="w-3.5 h-3.5 fill-white" />
+                Video Bài Mẫu Của Huấn Luyện Viên
+              </span>
             </div>
             <video
               src={getVideoUrl(exercise.coach_video_url)}
               controls
-              className="w-full aspect-video object-cover"
+              playsInline
+              className="mx-auto block max-h-[70vh] w-full object-contain"
             />
           </div>
 
